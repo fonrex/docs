@@ -69,7 +69,7 @@ Un simple nom de fichier est recherché dans `data/isin_data/`, puis dans le dos
 
 ## Enrichissement depuis Yahoo Finance
 
-L'enrichissement détaillé (chiffres clés, états financiers, résultats, recommandations des analystes) est une étape distincte :
+L'enrichissement détaillé (profil, chiffres clés, états financiers, résultats, recommandations des analystes) est une étape distincte :
 
 ```bash
 # One instrument
@@ -79,7 +79,7 @@ docker compose exec fonrex-api python import_assets.py --enrich-only --isin US03
 docker compose exec fonrex-api python import_assets.py --enrich-only --file data/etf.csv --limit 100
 ```
 
-`--enrich-only` a besoin de `--isin` ou de `--file`. Yahoo est interrogé avec le symbole vérifié de la cotation principale ; un instrument sans symbole vérifié est ignoré et le journal en indique la raison. `GET /fundamental/deep?ticker=...&refresh=true` fait de même pour un instrument via l'API.
+`--enrich-only` a besoin de `--isin` ou de `--file`. Yahoo est interrogé avec le symbole vérifié de la cotation principale ; un instrument sans symbole vérifié est ignoré et le journal en indique la raison. L'étape de profil remplit les champs vides de l'instrument (secteur, industrie, résumé, site web…) et la place et la devise vides de la cotation pour laquelle le symbole a été vérifié ; les valeurs existantes sont gardées. `GET /fundamental/deep?ticker=...&refresh=true` fait de même pour un instrument via l'API.
 
 `make db-seed` importe le catalogue par défaut et l'enrichit (`scripts/seed_database.py --enrich`).
 
@@ -104,17 +104,23 @@ docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --isin
 ```
 
 - Un doublon sans prix est supprimé, avec ses mappings.
-- Un doublon qui a des prix est signalé et conservé. Les prix sont revérifiés juste avant chaque suppression : le script peut tourner pendant que le planificateur ingère.
+- Sans `--move-prices`, un doublon qui a des prix est signalé et conservé. Les prix sont revérifiés juste avant chaque suppression : le script peut tourner pendant que le planificateur ingère.
 - Quand le doublon supprimé était la cotation principale, la cotation gardée devient principale.
 
-Pour un doublon qui a des prix, le rapport indique si la cotation gardée en a aussi. Si elle n'en a pas, déplacez-y les barres ; sinon les barres du doublon sont une seconde copie de la même série et peuvent être supprimées. Relancez ensuite le script :
+### Déplacer les prix d'un doublon {#moving-the-prices-of-a-duplicate}
 
-```sql
--- la cotation gardée n'a pas de prix
-UPDATE prices_eod SET asset_listing_id = <kept_id> WHERE asset_listing_id = <duplicate_id>;
--- la cotation gardée a ses propres prix
-DELETE FROM prices_eod WHERE asset_listing_id = <duplicate_id>;
+Un doublon a en général des prix parce qu'un ancien import l'a lui aussi marqué comme cotation principale : ce sont les prix du même instrument, dans la même devise que la cotation gardée. `--move-prices` les donne à la cotation gardée, puis supprime le doublon. Mettez le planificateur en pause pendant l'exécution, et faites d'abord une répétition : le rapport donne les barres déplacées et écartées par cotation.
+
+```bash
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --move-prices --dry-run
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --move-prices
 ```
+
+- Chaque série (résolution) du doublon est vérifiée séparément. Quand la cotation gardée a des barres à cette résolution, les deux séries doivent concorder sur les séances communes (clôture à 1 % près ; une clôture absente d'un seul côté est une différence), et au moins cinq séances doivent être comparées — pour une série du doublon de cinq barres ou moins, autant que la plus courte des deux séries en contient.
+- Quand la cotation gardée n'a aucune barre à cette résolution, rien ne peut être comparé : la série n'est déplacée que si la cotation gardée finit avec un symbole Yahoo de confiance (le sien, ou celui transmis par le doublon), pour que la prochaine ingestion la récupère à nouveau en entier.
+- Tout ou rien : si une série échoue, rien n'est déplacé et le doublon est signalé avec la comparaison de chaque résolution. Il peut contenir les prix d'un autre instrument : vérifiez-le à la main.
+- Sinon, les barres qui manquent à la cotation gardée sont déplacées ; sur une séance commune, la barre gardée reste, et seuls les champs qui lui manquent (volume, clôture ajustée…) sont pris au doublon. Une série qui reçoit des barres est récupérée à nouveau en entier à sa prochaine ingestion, sur une seule base d'ajustement. Les agrégats hebdomadaires et mensuels sont rafraîchis sur la période des barres déplacées.
+- Un symbole Yahoo de confiance du doublon (vérifié, ou saisi à la main) passe à la cotation gardée quand celle-ci n'en a pas ; ses autres mappings sont supprimés avec lui.
 
 ## Étape suivante
 

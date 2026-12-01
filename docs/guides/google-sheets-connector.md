@@ -104,12 +104,13 @@ Then add tickers in column A of the **Watchlist** sheet (from row 2: `AAPL`, `AI
 | `=FONREX_DIVIDEND_YIELD("AIR.PA")` | Dividend yield (ratio) |
 | `=FONREX_INTRINSIC_VALUE("AIR.PA")` | DCF consensus value |
 | `=FONREX_RSI("AAPL")` | 14-period RSI |
+| `=FONREX_RISK("AIR.PA", "sharpe", 3)` | One risk metric over the last 3 years of daily prices stored (1 to 10): `volatility` (default), `return`, `max_drawdown`, `calmar`, `var`, `cvar` (historical, 95 %), `sharpe`, `sortino` or `risk_free_rate`. A ratio (0.2 = 20 %), losses negative; `N/A` and the reason when Sharpe or Sortino has no rate |
 
 Google caches custom formulas for 30 minutes; use the **Refresh** menu items for fresh data.
 
 ## What the script calls
 
-Only `GET` requests, with `Authorization: Bearer <key>`, to your instance: `/fundamental/deep`, `/dcf/{ticker}` and `/technical/{ticker}/multi` for the menu refreshes, and `/fundamental` for two of the formulas. The DCF needs the deep fundamentals of the ticker: refresh the *Fundamentals* sheet first.
+Only `GET` requests, with `Authorization: Bearer <key>`, to your instance: `/fundamental/deep`, `/dcf/{ticker}` and `/technical/{ticker}/multi` for the menu refreshes, `/fundamental` for two of the formulas, and `/risk/{ticker}` for `FONREX_RISK` (it needs the daily prices of the ticker: ingest them first). The DCF needs the deep fundamentals of the ticker: refresh the *Fundamentals* sheet first.
 
 ## Limitations
 

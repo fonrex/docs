@@ -41,11 +41,11 @@ La SEC classe ses données par société, sous un **CIK** (Central Index Key). F
 
 | État | Chiffres |
 |---|---|
-| Compte de résultat | `revenue`, `gross_profit`, `operating_income`, `net_income`, `eps_basic`, `eps_diluted`, `shares_basic`, `shares_diluted`, `rd_expense`, `sga_expense`, `interest_expense`, `tax_provision` |
-| Bilan | `total_assets`, `total_liabilities`, `total_equity`, `cash_and_equivalents`, `short_term_investments`, `accounts_receivable`, `inventory`, `goodwill`, `intangible_assets`, `long_term_debt`, `retained_earnings` |
+| Compte de résultat | `revenue`, `gross_profit`, `operating_income`, `net_income`, `eps_basic`, `eps_diluted`, `shares_basic`, `shares_diluted`, `rd_expense`, `sga_expense`, `interest_expense`, `tax_provision`, `income_before_tax` |
+| Bilan | `total_assets`, `total_liabilities`, `total_equity`, `cash_and_equivalents`, `short_term_investments`, `accounts_receivable`, `inventory`, `goodwill`, `intangible_assets`, `long_term_debt`, `retained_earnings`, `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable` |
 | Flux de trésorerie | `operating_cashflow`, `investing_cashflow`, `financing_cashflow`, `capex`, `dividends_paid`, `stock_repurchases`, `depreciation_amortization` |
 
-Les noms sont ceux des colonnes de `financial_statements` : un chiffre de la SEC et le même chiffre de Yahoo portent le même nom.
+Les noms sont ceux des colonnes de `financial_statements` : un chiffre de la SEC et le même chiffre de Yahoo portent le même nom. Seuls les faits publiés sont lus : un chiffre que la société ne balise pas reste absent, et une banque ou un assureur (un bilan non classé) n'a ni actif ni passif courant.
 
 ## Fraîcheur
 
@@ -56,6 +56,17 @@ Les faits d'une société sont lus depuis la SEC la première fois qu'on les dem
 - quand la SEC ne répond pas, les chiffres enregistrés sont donnés avec `load.status` = `failed` et la raison.
 
 Chaque réponse indique dans `load` ce qui a été fait : `fetched` (lu maintenant), `fresh` (lu récemment) ou `failed`, avec `last_filed` (le dépôt le plus récent gardé) et `facts` (le nombre de faits gardés).
+
+Pour lire d'un coup les dépôts de chaque action de votre catalogue :
+
+```bash
+docker compose exec fonrex-api python scripts/load_sec.py
+docker compose exec fonrex-api python scripts/load_sec.py --ticker AAPL JPM
+docker compose exec fonrex-api python scripts/load_sec.py --force          # relire chaque société
+docker compose exec fonrex-api python scripts/load_sec.py --recheck-cik    # rechercher à nouveau le CIK
+```
+
+Seuls les concepts que Fonrex associe sont stockés. Quand une version associe de nouveaux concepts (les lignes de la migration 030), relisez les sociétés avec `--force`. Les fonds sont écartés ; le code de sortie vaut 1 quand une action n'a pas pu être lue.
 
 La SEC demande à chaque client automatisé de donner une adresse de contact. Renseignez **`SEC_EDGAR_EMAIL`** avec votre propre adresse : l'API écrit un avertissement au démarrage tant que c'est l'adresse de l'exemple.
 

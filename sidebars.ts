@@ -36,6 +36,7 @@ const sidebars: SidebarsConfig = {
         'api-reference/technical-indicators',
         'api-reference/valuation-dcf',
         'api-reference/factors',
+        'api-reference/risk',
         'api-reference/macro-indicators',
         'api-reference/treasury-curves',
         'api-reference/cot',

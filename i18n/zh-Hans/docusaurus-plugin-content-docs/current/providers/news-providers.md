@@ -11,7 +11,7 @@ description: "7 个新闻数据提供方、其映射以及文章去重"
 
 | 模块 | 来源 | 方式 | 语言 |
 |---|---|---|---|
-| `yfinance_news.py` | Yahoo Finance | `yfinance`（`ticker.news`），按输入的 ticker | `en` |
+| `yfinance_news.py` | Yahoo Finance | `yfinance`（`Ticker.get_news(count=limit)`，yfinance 1.8 的格式），按输入的 ticker；没有 URL 的文章会被跳过 | `en` |
 | `google_finance_news.py` | Google Finance | 内嵌 JSON，HTML 作为回退 | 根据 ticker 后缀推断 |
 | `zonebourse_news.py` | ZoneBourse | HTML | `fr` |
 | `boursorama_news.py` | Boursorama | HTML | `fr` |

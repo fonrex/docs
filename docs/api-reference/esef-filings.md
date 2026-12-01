@@ -53,8 +53,13 @@ The figures are those of the [SEC filings](./sec-filings.md#figures), with the s
 | `operating_income` | `ProfitLossFromOperatingActivities` |
 | `total_assets` | `Assets` |
 | `operating_cashflow` | `CashFlowsFromUsedInOperatingActivities` |
+| `income_before_tax` | `ProfitLossBeforeTax` |
+| `total_current_assets` | `CurrentAssets`, then the current assets other than those held for sale (Airbus, Pernod Ricard) |
+| `total_current_liabilities` | `CurrentLiabilities`, then the current liabilities other than those held for sale |
+| `ppe_net` | `PropertyPlantAndEquipment`, then `PropertyPlantAndEquipmentIncludingRightofuseAssets` (Airbus and Pernod Ricard since 2024) |
+| `accounts_payable` | `TradeAndOtherCurrentPayablesToTradeSuppliers`, then `TradeAndOtherCurrentPayables` |
 
-A figure the company does not tag is absent. The weighted average number of shares is seldom tagged in ESEF, and a bank has no revenue: in practice 14 to 21 of the 30 figures are filled, depending on the company.
+A figure the company does not tag is absent. The weighted average number of shares is seldom tagged in ESEF, and a bank has no revenue: in practice 14 to 21 of the 30 original figures are filled, depending on the company. The five lines added by migration 030 (35 figures in all) are read only when the company tags them: a pre-tax income that is not tagged (Airbus) is never computed.
 
 ## Freshness
 

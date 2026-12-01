@@ -66,7 +66,15 @@ curl -s -H "$AUTH" "http://localhost:5000/factors/exposure/AIR.PA?model=carhart"
 
 Les prix stockés sont régressés sur les facteurs Fama/French de leur région (en dollars US) : bêtas, t-stats, alpha annualisé, R². Voir [Facteurs Fama/French](../api-reference/factors.md).
 
-## 5. Ajouter le positionnement des marchés à terme
+## 6. Mesurer le risque d'une cotation {#6-measure-the-risk-of-a-listing}
+
+```bash
+curl -s -H "$AUTH" "http://localhost:5000/risk/AIR.PA?years=3&confidence=0.99"
+```
+
+Volatilité, drawdown maximal, VaR et CVaR historiques et gaussiennes, Calmar, et Sharpe et Sortino sur le taux court de la devise de la cotation (Trésor américain, SONIA, OCDE), le tout mesuré sur les prix journaliers stockés. Voir [Mesures de risque](../api-reference/risk.md).
+
+## 7. Ajouter le positionnement des marchés à terme {#7-add-the-positioning-of-the-futures-markets}
 
 Les Commitments of Traders de la CFTC donnent, chaque semaine, la position nette des spéculateurs sur les marchés à terme américains et son COT index, un signal de sentiment à combiner avec les prix :
 

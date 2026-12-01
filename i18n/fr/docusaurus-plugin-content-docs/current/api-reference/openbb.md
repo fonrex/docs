@@ -26,7 +26,7 @@ Une clé en lecture seule (`FONREX_READ_ONLY_API_KEYS`) suffit pour tous les wid
 
 ## Fichiers de découverte
 
-- `GET /widgets.json` : les 29 widgets, avec pour chacun son nom, sa catégorie, son type, sa route et ses paramètres (`integrations/openbb/widgets.json`).
+- `GET /widgets.json` : les 30 widgets, avec pour chacun son nom, sa catégorie, son type, sa route et ses paramètres (`integrations/openbb/widgets.json`).
 - `GET /apps.json` : deux tableaux de bord pré-assemblés, **Fonrex — EU Markets** et **Fonrex — Screener & Macro** (`integrations/openbb/apps.json`).
 
 ## Routes
@@ -57,6 +57,7 @@ Une clé en lecture seule (`FONREX_READ_ONLY_API_KEYS`) suffit pour tous les wid
 | `fonrex_index_constituents` | table | `GET /openbb/index/{index_name}/constituents` | `/index/{index_name}/constituents` |
 | `fonrex_factor_exposure` | table | `GET /openbb/factors/exposure/{ticker}` | `/factors/exposure/{ticker}` |
 | `fonrex_factor_returns` | chart | `GET /openbb/factors/{dataset}/chart` | `/factors/{dataset}` |
+| `fonrex_risk` | table | `GET /openbb/risk/{ticker}` (`years` 3 et `confidence` 0.95 par défaut) | `/risk/{ticker}` |
 | `fonrex_macro_indicator_chart` | chart | `GET /openbb/macro/indicators/{indicator}/chart` (`geo` EA,DE,FR,IT,ES et 10 ans par défaut) | `/macro/indicators/{indicator}` |
 | `fonrex_treasury_curve` | chart | `GET /openbb/macro/treasury/curve/chart` (`curve` nominal, `compare` 1M,1Y par défaut) | `/macro/treasury/curve` |
 | `fonrex_treasury_spread` | chart | `GET /openbb/macro/treasury/series/chart` (`tenor` 10Y-2Y et 10 ans par défaut) | `/macro/treasury/series` |
@@ -68,6 +69,8 @@ Le widget macro prend un paramètre `currency` (`USD`, `EUR`, ou vide pour les d
 Chaque route accepte les paramètres de la route qu'elle adapte (voir la page de référence API correspondante), avec quelques différences : `/openbb/fundamental` n'a pas de `fmt` ; `/openbb/technical/{ticker}/multi` n'a pas de `include_ohlcv` et utilise `sma_20,ema_50,rsi_14` par défaut ; `/openbb/technical/{ticker}/chart` utilise `sma_20,rsi_14` par défaut ; `/openbb/news/feed` renvoie 20 articles par défaut.
 
 Le widget d'exposition aux facteurs prend `model` (`ff3`, `ff5`, `carhart`), `frequency` et `window`. Ses lignes donnent l'alpha annualisé, un bêta par facteur avec son erreur type et son t-stat, le R², le R² ajusté, la volatilité résiduelle annualisée et les périodes, puis la devise d'origine des prix convertis et les avertissements. Le widget des rendements des facteurs trace les rendements cumulés de chaque facteur d'un jeu de données (sans `RF`), en dollars US, sur les 10 dernières années sauf si `start` est donné. Voir [Facteurs Fama/French](./factors.md).
+
+Le widget de risque prend `years` (1 à 10) et `confidence` (95 % ou 99 %). Ses lignes donnent la période et le nombre de rendements, le rendement et la volatilité annualisés, le drawdown maximal avec son sommet, son creux et son retour, les VaR et CVaR historiques et gaussiennes, Calmar, Sharpe et Sortino, et le taux sans risque utilisé avec sa source — ou pourquoi il n'y en a pas. Les rendements, pertes et taux sont affichés en pourcentages. Voir [Mesures de risque](./risk.md).
 
 `GET /openbb/quote/{ticker}` ne démarre jamais de flux temps réel : la cotation est en temps réel une fois le ticker abonné avec `POST /realtime/subscribe`, et c'est le prix différé de Yahoo Finance sinon.
 

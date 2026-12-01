@@ -20,7 +20,8 @@ Fonrex is distributed under the **AGPL-3.0** license.
 | **Prices** | End-of-day history per listing (Yahoo Finance, TradingView fallback), daily/weekly/monthly bars, real-time quotes over WebSocket |
 | **Fundamentals** | One document in the EODHD layout built from Yahoo Finance, the stored deep fundamentals and 13 scraped websites, with the source of every figure |
 | **Technical indicators** | 18 indicators computed server-side with pandas-ta, multi-indicator requests and a screener |
-| **Valuation** | DCF with three models (FCF, EPS, DDM), dynamic WACC, model comparison and sensitivity matrix |
+| **Valuation** | DCF with three models (FCF, EPS, DDM), dynamic WACC discounted with the 10-year rate of the currency, model comparison and sensitivity matrix |
+| **Risk** | Volatility, maximum drawdown, value at risk, Calmar, Sharpe and Sortino of a listing, on the short-term rate of its currency |
 | **News** | 7 news providers, deduplicated by URL and title similarity |
 | **Data quality** | Range and consensus checks on every request, a daily canary run against known assets, alerts |
 | **Integrations** | OpenBB Workspace widgets, a Google Sheets template, a Zipline data bundle |

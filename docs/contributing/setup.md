@@ -9,7 +9,7 @@ description: "Run Fonrex from source with locked dependencies, a local database 
 
 ## Prerequisites
 
-- Python 3.12
+- Python 3.12 or 3.13
 - Docker and Docker Compose (database and Redis)
 - Git, and `make`
 
@@ -18,8 +18,8 @@ description: "Run Fonrex from source with locked dependencies, a local database 
 ```bash
 git clone https://github.com/fonrex/fonrex.git
 cd fonrex
-python3.12 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
+python3.12 -m venv .venv
+source .venv/bin/activate         # Windows: .venv\Scripts\activate
 ```
 
 ## 2. Install the locked dependencies
@@ -57,7 +57,10 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ## 5. Run the quality gate
 
 ```bash
-make ci
+make fast                         # quick loop while you work
+make ci                           # full gate, what the CI runs
 ```
+
+The `make` targets use `.venv` (or `venv`) when it exists, without activating it.
 
 See [Testing](testing.md). Before opening a pull request, read [Architecture rules](architecture-rules.md): each rule is held by a test. Pull request titles follow Conventional Commits (`feat`, `fix`, `docs`, `chore`, `refactor`, `perf`, `test`), subject in lower case.

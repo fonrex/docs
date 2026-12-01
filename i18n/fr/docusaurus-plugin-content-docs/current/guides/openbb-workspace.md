@@ -18,7 +18,7 @@ description: "Connecter votre instance Fonrex auto-hébergée aux widgets et tab
 
 1. Dans OpenBB Workspace, faites un clic droit sur le tableau de bord et sélectionnez **Add data** (ou ouvrez les connexions de backend).
 2. Saisissez l'URL de votre instance, par exemple `http://localhost:5000` ou `https://myfonrex.share.zrok.io`.
-3. OpenBB lit `/widgets.json` et liste les 29 widgets. Ce fichier et `/apps.json` répondent sans clé.
+3. OpenBB lit `/widgets.json` et liste les 30 widgets. Ce fichier et `/apps.json` répondent sans clé.
 
 ## Étape 2 — Ajouter la clé
 
@@ -39,7 +39,7 @@ Toutes les routes `/openbb/...` l'exigent.
 - *Technical* : graphique technique et graphique multi-indicateurs
 - *News* : actualités du ticker et flux global
 - *Watchlist* : cours en lot
-- *Factors* : exposition du ticker aux 5 facteurs Fama/French et rendements des facteurs européens
+- *Factors* : exposition du ticker aux 5 facteurs Fama/French, rendements des facteurs européens et risque du ticker (3 ans, VaR à 95 %)
 
 **Fonrex — Screener & Macro** — découverte :
 - *Screener* : screener technique (par exemple RSI < 30)
@@ -84,6 +84,7 @@ Importez-les depuis le menu Apps d'OpenBB, ou ajoutez les widgets un par un à v
 | `fonrex_cot_extremes` | Fonrex COT Extremes | Macro | table |
 | `fonrex_factor_exposure` | Fonrex Factor Exposure | Factors | table |
 | `fonrex_factor_returns` | Fonrex Factor Returns | Factors | chart |
+| `fonrex_risk` | Fonrex Risk | Risk | table |
 
 Les routes correspondantes sont listées dans la [référence de l'API OpenBB](../api-reference/openbb.md).
 
@@ -93,6 +94,7 @@ Les routes correspondantes sont listées dans la [référence de l'API OpenBB](.
 - **Les prix et les indicateurs** ont besoin des prix du ticker en base de données ; le widget EOD les ingère à la première utilisation.
 - **Le DCF** a besoin des données fondamentales détaillées du ticker : ouvrez d'abord le widget de données fondamentales détaillées.
 - **L'exposition aux facteurs** a besoin des prix journaliers du ticker (`POST /historical/ingest`, ou ouvrez d'abord le widget EOD) ; les fichiers de facteurs et les cours de change de la BCE sont téléchargés à la première utilisation.
+- **Le risque** a lui aussi besoin des prix journaliers du ticker. Sharpe et Sortino utilisent le taux court de sa devise (Trésor américain, SONIA, OCDE) ; sans taux, le widget dit pourquoi. Voir [Mesures de risque](../api-reference/risk.md).
 
 ## Dépannage
 

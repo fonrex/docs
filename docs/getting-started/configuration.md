@@ -75,15 +75,19 @@ Clients send a key as `Authorization: Bearer <key>` or `X-API-KEY: <key>`. See [
 |---|---|---|
 | `DCF_CACHE_TTL` | `21600` | Lifetime of a DCF answer in Redis (6 h) |
 | `DCF_DEFAULT_PROJECTION_YEARS` | `5` | Projection years (3 to 10) |
-| `DCF_RISK_FREE_RATE` | `0.04` | Risk-free rate, as a ratio, when the source of the currency of the statements (FRED for USD, the ECB for EUR) gives none, and for every other currency |
+| `DCF_RISK_FREE_RATE` | `0.04` | Risk-free rate of a DCF, as a ratio, used only when no source gives the 10-year rate of the currency of the statements (the ECB for EUR, FRED or the Treasury for USD, then the OECD for those and the other currencies it covers; HKD or SGD have none); the answer then says why. Between -0.1 and 0.5 |
 | `DCF_EQUITY_RISK_PREMIUM` | `0.055` | Equity risk premium, as a ratio |
 | `DCF_TERMINAL_GROWTH_RATE` | `0.025` | Terminal growth rate, as a ratio |
-| `FRED_API_KEY` | *(empty)* | Free key from fred.stlouisfed.org for the US rate; without it the 10-year rate of the Treasury yield curve (no key), then the stored rate or `DCF_RISK_FREE_RATE`, is used |
+| `FRED_API_KEY` | *(empty)* | Free key from fred.stlouisfed.org for the US rate; without it the 10-year rate of the Treasury yield curve (no key), then the OECD, then `DCF_RISK_FREE_RATE`, is used |
 | `MACRO_RATES_CACHE_TTL` | `21600` | Lifetime of the macro rates (FRED and ECB) in Redis (6 h) |
 | `ECB_API_URL` | `https://data-api.ecb.europa.eu/service/data` | ECB Data Portal (euro rates, free, no key); set only to use a mirror |
 | `EUROSTAT_API_URL` | `https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data` | Eurostat (inflation, unemployment, GDP, surveys; free, no key); set only to use a mirror |
 | `EUROSTAT_REFRESH_HOURS` | `24` | Hours before a Eurostat series is read again (1 to 720) |
 | `TREASURY_REFRESH_HOURS` | `12` | Hours before the current year of a Treasury yield curve is read again (1 to 720); a past year read after its end is never read again |
+| `OECD_REFRESH_HOURS` | `24` | Hours before the OECD rates (3-month and 10-year, every country, monthly since 1990; free, no key, about 60 downloads an hour) are read again (1 to 720) |
+| `OECD_RETRY_MINUTES` | `15` | Minutes before the OECD is asked again after a failed reading; the stored rates are used meanwhile (1 to 1440) |
+| `BOE_REFRESH_HOURS` | `24` | Hours before the monthly SONIA of the Bank of England (the rate of the pound, since 1997; free, no key) is read again (1 to 720) |
+| `BOE_RETRY_MINUTES` | `15` | Minutes before the Bank of England is asked again after a failed reading (1 to 1440) |
 | `COT_REFRESH_HOURS` | `24` | Hours before the current year of a Commitments of Traders report is read again (1 to 720); the years up to 2016, and a later past year read from 15 January of the next year on, are never read again |
 
 ## Factors and exchange rates
@@ -117,7 +121,9 @@ Clients send a key as `Authorization: Bearer <key>` or `X-API-KEY: <key>`. See [
 | `SEC_CHECK_TOLERANCE` | `0.01` | Largest relative gap between Yahoo and the SEC still counted as a match, as a ratio (0 to 0.5) |
 | `ESEF_REFRESH_HOURS` | `24` | Hours before the index of the ESEF filings of a company is read again (1 to 720); a filing already read is never read again unless its file changes |
 | `OPENFIGI_API_KEY` | *(empty)* | Optional OpenFIGI key (higher rate limit) |
-| `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN` | *(empty)* | Optional tokens of these websites |
+| `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN` | *(empty)* | Public `entitlementToken` of these websites, sent to their search and quote services. Empty: the token read from their pages or scripts, or the one built in. A token the website refuses (expired) is replaced by one read again from its pages |
+| `MSN_FINANCE_API_KEY` | *(empty)* | Public key of the QuoteSummary service of MSN. Empty: the key built in; set it only if MSN answers HTTP 401 |
+| `ZONEBOURSE_USER_AGENT`, `INVESTING_USER_AGENT` | *(empty)* | `User-Agent` sent by the ZoneBourse and Investing.com providers (fundamentals and news). Empty: a Safari `User-Agent` these websites accept |
 | `MORNINGSTAR_SAL_API_KEY`, `MORNINGSTAR_SAL_REALTIME_TOKEN` | *(empty)* | Public keys of the Morningstar JSON services; empty uses the ones built in. Set them only if MorningStar answers HTTP 401/403 |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | Requests one provider may run at the same time (1 to 64) |
 | `FONREX_PROXY_URL` | *(empty)* | Optional outbound HTTP proxy for the scraped websites (not for yfinance or TradingView) |

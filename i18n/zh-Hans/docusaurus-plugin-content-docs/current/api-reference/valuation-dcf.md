@@ -19,7 +19,15 @@ description: "基于三种 DCF 模型的内在价值、动态 WACC、模型对�
 
 **输入数据仅来自数据库。** 服务读取深度补全所存储的要点指标、年度报表（按财年分组，五年）、盈利趋势和分析师评级，以及主上市品种的最新日收盘价。请先运行 `GET /fundamental/deep?ticker=...`：从未补全过的代码会返回 `404`，并给出缺失数据的名称。
 
-**WACC。** 股权成本按 CAPM 计算（无风险利率 + beta × 股权风险溢价），债务成本根据利息和债务计算，权重根据市值和债务确定；WACC 被限定在 5–20 % 之间。无风险利率取**财务报表货币**的 10 年期利率：USD 取 FRED 提供的美国国债收益率（FRED 不提供时取自[美国国债收益率曲线](./treasury-curves.md)，无需密钥），EUR 取欧洲央行（ECB）提供的欧元区 AAA 级政府债券利率（参见 `GET /macro/rates`）。其他货币，或来源未给出利率时，使用 `DCF_RISK_FREE_RATE`：欧元公司绝不会用美国利率贴现。缺失的输入使用文档中规定的默认值（beta 1、税率 25 %、债务成本 = 无风险利率 + 2 个百分点），并添加一条警告。
+**WACC。** 股权成本按 CAPM 计算（无风险利率 + beta × 股权风险溢价），债务成本根据利息和债务计算，权重根据市值和债务确定；WACC 被限定在 5–20 % 之间。无风险利率取**财务报表货币**的 10 年期利率：
+
+| 货币 | 来源（按顺序） |
+|---|---|
+| EUR | 欧洲央行（ECB）的欧元区 AAA 级政府债券利率（参见 `GET /macro/rates`），然后是 OECD 的德国 10 年期收益率 |
+| USD（以及未知货币） | FRED 的 10 年期美国国债收益率，然后是[美国国债收益率曲线](./treasury-curves.md)（无需密钥），然后是 OECD 的美国 10 年期收益率 |
+| OECD 覆盖的其他货币（GBP、CHF、JPY、SEK、CAD、AUD…） | OECD 该货币所在区域的 10 年期政府债券月度收益率 |
+
+没有来源的货币（HKD、SGD、ISK、IDR…），或所有来源都未给出利率时，使用 `DCF_RISK_FREE_RATE`，并在结果的警告中说明原因：欧元公司绝不会用美国利率贴现。OECD 利率取最近公布的月份，最多 3 个月前（OECD 在月末约六周后公布当月数据）；欧元取德国，即最接近 AAA 的收益率，因为欧元区平均值包含了每个成员国的信用风险。缺失的输入使用文档中规定的默认值（beta 1、税率 25 %、债务成本 = 无风险利率 + 2 个百分点），并添加一条警告。
 
 **货币。** 估值以财务报表的货币进行（Yahoo 的 `financialCurrency`，由深度补全记录）；对于 Fonrex 开始记录之前补全的报表，在运行 `GET /fundamental/deep?ticker=...&refresh=true` 之前，使用价格所属上市品种的货币。价格取主上市品种的最新收盘价：以便士（`GBX`）计价的价格会换算为英镑；以其他货币计价的价格（例如欧洲公司的美国上市品种）不会被换算——此时上涨空间为 `null`，并由 `warnings` 说明原因。
 
@@ -27,7 +35,7 @@ description: "基于三种 DCF 模型的内在价值、动态 WACC、模型对�
 
 ## <span className="api-method get">GET</span> `/dcf/{ticker}`
 
-**仅使用 FCF 模型**，采用默认假设：`consensus_value` 即为 FCF 估值。缓存 6 小时；`force_refresh=true` 会重新计算。如需三种模型请使用 `/compare`，或使用 `POST` 自行选择模型。
+**仅使用 FCF 模型**，采用默认假设：`consensus_value` 即为 FCF 估值。缓存 6 小时；`force_refresh=true` 会重新计算。如果货币有来源，但估值使用了 `DCF_RISK_FREE_RATE`（来源暂时失败），则不缓存该估值。如需三种模型请使用 `/compare`，或使用 `POST` 自行选择模型。
 
 ```bash
 curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/dcf/AIR.PA"
@@ -77,7 +85,7 @@ curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/dcf/AIR.PA"
 }
 ```
 
-以上数值仅作说明。金额和比率均为十进制数，序列化为**字符串**。`currency` 是估值的货币，`price_currency` 是 `current_price` 的货币。`models` 以模型名（`fcf`、`eps`、`ddm`）为键：每个模型给出相对价格的自身 `upside_pct`，其 `warnings` 会说明何时应用了默认值或上限。`risk_free_rate_source` 为 `fred_live`、`fred_cached` 或 `fred_stale`（FRED），`ecb_live`、`ecb_cached` 或 `ecb_stale`（ECB），`env_fallback`（`DCF_RISK_FREE_RATE`）或 `client_override`（你在 `POST` 中提供的假设）；`stale` 表示较早存储的利率，在无法读取来源时使用。`risk_free_rate_currency` 表示从 FRED 或 ECB 读取的利率所属货币，后两种来源时为 `null`。
+以上数值仅作说明。金额和比率均为十进制数，序列化为**字符串**。`currency` 是估值的货币，`price_currency` 是 `current_price` 的货币。`models` 以模型名（`fcf`、`eps`、`ddm`）为键：每个模型给出相对价格的自身 `upside_pct`，其 `warnings` 会说明何时应用了默认值或上限。`risk_free_rate_source` 为 `fred_live`、`fred_cached` 或 `fred_stale`（FRED），`treasury_live`、`treasury_cached` 或 `treasury_stale`（美国国债收益率曲线），`ecb_live`、`ecb_cached` 或 `ecb_stale`（ECB），`oecd_live`、`oecd_cached` 或 `oecd_stale`（OECD），`env_fallback`（`DCF_RISK_FREE_RATE`）或 `client_override`（你在 `POST` 中提供的假设）；`stale` 表示较早存储的利率，在无法读取来源时使用。`risk_free_rate_date` 是利率的观测日期（OECD 利率为当月第一天）。`risk_free_rate_currency` 表示从某个来源读取的利率所属货币，后两种情况时为 `null`。使用 `env_fallback` 时，`warnings` 会给出原因（`DCF_RISK_FREE_RATE (4.00 %) used: …`）。
 
 ---
 

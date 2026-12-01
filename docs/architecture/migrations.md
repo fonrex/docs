@@ -42,6 +42,7 @@ Alembic owns the schema, including the TimescaleDB hypertables, compression and 
 | 027 | `027_esef_long_prefixes.py` | `esef_facts.taxonomy` and `unit` take 255 characters (40 before): the extension prefix of a company can be longer |
 | 028 | `028_esef_text_keys.py` | `esef_facts.taxonomy`, `concept` and `unit` become `text`: some companies use names longer than 255 characters |
 | 029 | `029_single_primary_listing.py` | Keeps one primary listing per instrument (an active one before an inactive one, then the oldest) and adds the partial unique index `uq_asset_listings_one_primary` on `asset_listings (asset_id) WHERE is_primary`. The downgrade drops the index and leaves the data alone |
+| 030 | `030_statements_missing_lines.py` | Five nullable columns on `financial_statements` for the ratios and scores: `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable`, `income_before_tax`. No row is rewritten; the downgrade drops the columns |
 
 ## How migrations run
 
@@ -56,7 +57,7 @@ Migration 014 first deletes the TimescaleDB jobs of the price tables (waiting fo
 alembic revision -m "describe_the_change"
 ```
 
-Rename the new file of `alembic/versions/` and set its identifiers after the last migration (`revision = "030"`, `down_revision = "029"`, file `030_describe_the_change.py`), then:
+Rename the new file of `alembic/versions/` and set its identifiers after the last migration (`revision = "031"`, `down_revision = "030"`, file `031_describe_the_change.py`), then:
 
 ```bash
 alembic upgrade head

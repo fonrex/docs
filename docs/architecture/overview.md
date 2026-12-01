@@ -31,7 +31,7 @@ flowchart TD
         TV[TradingView]
         Scraped[13 scraped websites]
         NewsSites[7 news sources]
-        Specialised[SEC EDGAR, JustETF, Wikipedia, FRED, ECB]
+        Specialised[SEC EDGAR, JustETF, Wikipedia, FRED, ECB, OECD, Bank of England]
     end
 
     Redis[(Redis: cache + Pub/Sub)]
@@ -84,7 +84,7 @@ Every route except `/health`, `/docs`, `/redoc`, `/openapi.json`, `/widgets.json
 |---|---|
 | `routers/` | HTTP adapters, one module per feature |
 | `use_cases/` | Application logic of fundamentals, specialised providers and realtime, behind ports |
-| `historical/`, `technical/`, `news/`, `valuation/`, `monitoring/`, `macro/` | Feature services |
+| `historical/`, `technical/`, `news/`, `valuation/`, `factors/`, `risk/`, `monitoring/`, `macro/` | Feature services |
 | `database/`, `cache/` | SQLAlchemy repositories, Redis |
 | `financials/providers/`, `news/providers/` | Providers, all built on `BaseFinancialProvider` |
 | `realtime/` | Realtime worker and WebSocket connection manager |

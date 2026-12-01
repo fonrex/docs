@@ -41,11 +41,11 @@ The SEC files its data by company, under a **CIK** (Central Index Key). Fonrex n
 
 | Statement | Figures |
 |---|---|
-| Income | `revenue`, `gross_profit`, `operating_income`, `net_income`, `eps_basic`, `eps_diluted`, `shares_basic`, `shares_diluted`, `rd_expense`, `sga_expense`, `interest_expense`, `tax_provision` |
-| Balance sheet | `total_assets`, `total_liabilities`, `total_equity`, `cash_and_equivalents`, `short_term_investments`, `accounts_receivable`, `inventory`, `goodwill`, `intangible_assets`, `long_term_debt`, `retained_earnings` |
+| Income | `revenue`, `gross_profit`, `operating_income`, `net_income`, `eps_basic`, `eps_diluted`, `shares_basic`, `shares_diluted`, `rd_expense`, `sga_expense`, `interest_expense`, `tax_provision`, `income_before_tax` |
+| Balance sheet | `total_assets`, `total_liabilities`, `total_equity`, `cash_and_equivalents`, `short_term_investments`, `accounts_receivable`, `inventory`, `goodwill`, `intangible_assets`, `long_term_debt`, `retained_earnings`, `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable` |
 | Cash flow | `operating_cashflow`, `investing_cashflow`, `financing_cashflow`, `capex`, `dividends_paid`, `stock_repurchases`, `depreciation_amortization` |
 
-The names are those of the columns of `financial_statements`, so a figure of the SEC and the same figure of Yahoo have the same name.
+The names are those of the columns of `financial_statements`, so a figure of the SEC and the same figure of Yahoo have the same name. Only published facts are read: a figure the company does not tag stays absent, and a bank or an insurer (an unclassified balance sheet) has no current assets nor liabilities.
 
 ## Freshness
 
@@ -56,6 +56,17 @@ The facts of a company are read from the SEC the first time they are asked, all 
 - when the SEC does not answer, the stored figures are given with `load.status` = `failed` and the reason.
 
 Every answer says, in `load`, what was done: `fetched` (read now), `fresh` (read recently) or `failed`, with `last_filed` (the latest filing kept) and `facts` (the facts kept).
+
+To read the filings of every share of your catalogue at once:
+
+```bash
+docker compose exec fonrex-api python scripts/load_sec.py
+docker compose exec fonrex-api python scripts/load_sec.py --ticker AAPL JPM
+docker compose exec fonrex-api python scripts/load_sec.py --force          # read every company again
+docker compose exec fonrex-api python scripts/load_sec.py --recheck-cik    # look the CIK up again
+```
+
+Only the concepts Fonrex maps are stored. When a version maps new concepts (the lines of migration 030), read the companies again with `--force`. The funds are left out; the exit code is 1 when a share could not be read.
 
 The SEC asks every automated client to give a contact address. Set **`SEC_EDGAR_EMAIL`** to your own address: the API logs a warning at start-up while it is the address of the example.
 

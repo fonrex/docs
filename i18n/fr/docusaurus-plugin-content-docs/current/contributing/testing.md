@@ -10,20 +10,24 @@ description: "Le contrôle qualité, les tests de base de données et comment te
 ## Le contrôle qualité
 
 ```bash
-make ci
+make fast    # boucle rapide : lint, typage, migrations et tests des garde-fous
+make ci      # contrôle complet
 ```
+
+`make fast` exécute les étapes ci-dessous sauf la suite de tests complète et les tests de base de données, plus les tests des garde-fous qui tiennent les [règles d'architecture](architecture-rules.md). Utilisez-le pendant le travail ; une modification est terminée quand `make ci` passe.
 
 `make ci` est ce que GitHub Actions exécute à chaque pull request et à chaque push sur `main` :
 
 | Étape | Commande | Bloque |
 |---|---|---|
 | Lint | `make lint` (Ruff) | Violations Ruff strictes |
-| Annotations | `make typecheck` | Frontières non typées des modules listés |
+| Types | `make typecheck` | Frontières non typées des modules listés (Ruff), puis erreurs de type dans ces modules (mypy, mode strict) |
 | Syntaxe | `make syntax` | Fichiers Python qui ne compilent pas |
 | Migrations | `make migration-check` | Plus d'une tête Alembic |
 | Tests et couverture | `make test-cov` | Tests en échec, avertissements (`PYTHONWARNINGS=error`), couverture globale sous 70 %, un module sous son propre seuil |
+| Tests de base de données | `make test-db-auto` | Lance les tests TimescaleDB quand Docker tourne (ou que `FONREX_TEST_DATABASE_URL` est défini) ; avertit clairement quand ils n'ont pas pu tourner |
 
-Les seuils de couverture sont listés par module dans `scripts/check_coverage_distribution.py`, y compris pour chaque fournisseur de données ; un fournisseur sans seuil fait échouer le contrôle. Les seuils ne font que monter.
+Les seuils de couverture sont listés par module dans `scripts/check_coverage_distribution.py`, y compris pour chaque fournisseur de données ; un fournisseur sans seuil fait échouer le contrôle. Les seuils ne font que monter : `tests/test_guard_ratchets.py` les compare à `main`, ainsi que chaque liste d'exceptions et réglage qualité. La CI exécute aussi `make clean` en dernier, pour que la cible continue de fonctionner avec le `find` de GNU.
 
 ## Lancer les tests
 
@@ -49,7 +53,7 @@ Ou contre n'importe quel serveur TimescaleDB ; chaque exécution crée et suppri
 FONREX_TEST_DATABASE_URL=postgresql://user:password@127.0.0.1:5432/postgres make ci
 ```
 
-La CI les exécute sur un service `timescaledb` de la même image que `docker-compose.yml`.
+`make ci` les lance de lui-même quand Docker tourne. La CI les exécute sur un service `timescaledb` de la même image que `docker-compose.yml`. Le conteneur de `make test-db` est supprimé quelle que soit la fin de l'exécution.
 
 ## Écrire des tests
 

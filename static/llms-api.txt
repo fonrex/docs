@@ -156,7 +156,7 @@ See [Ingesting historical data](../guides/ingest-historical-data.md) for the way
 id: "fundamentals"
 title: "Fundamental Financials API Reference"
 sidebar_label: "Fundamentals"
-description: "Multi-provider fundamentals in the EODHD layout and stored deep fundamentals"
+description: "Multi-provider fundamentals in an EODHD-compatible layout and stored deep fundamentals"
 ---
 
 # Fundamental Financials API Reference
@@ -179,7 +179,7 @@ Ratios are ratios: a 0.32 % dividend yield is `0.0032`.
 | `exchange` | string | — | Exchange, to choose a listing |
 | `currency` | string | — | Currency, to choose a listing |
 | `provider` | string | all | One provider name, or several separated by commas, instead of all of them |
-| `fmt` | string | `eodhd` | `eodhd` (rendered document) or `raw` (the answer of each provider) |
+| `fmt` | string | `eodhd` | `eodhd` (rendered document, EODHD-compatible layout) or `raw` (the answer of each provider) |
 | `nocache` | boolean | `false` | Ignore the cached answer |
 
 ```bash
@@ -188,17 +188,20 @@ curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/fundamental?ticke
 
 ### The rendered document (`fmt=eodhd`)
 
+The document follows a layout compatible with the EODHD fundamentals format (section and field names), so that tools written for that format can read it. Fonrex is not affiliated with or endorsed by EODHD: the name only says which format the document follows, and no request is sent to EODHD.
+
 | Section | Content |
 |---|---|
-| `General` | Name, ISIN, exchange, currency, country, sector and industry, description, address, website |
+| `General` | Name, ISIN, exchange, currency, country, CIK, sector and industry, description, address, website, IPO date (`IPODate`, a UTC date such as `1980-12-12`) |
 | `Highlights` | Market capitalisation, EBITDA, P/E, EPS, dividend yield, margins, returns, revenue… |
 | `Valuation` | Trailing and forward P/E, price/sales, price/book, enterprise value ratios |
 | `SharesStats` | Shares outstanding and float, insider and institution ownership, short interest |
 | `Technicals` | Beta, 52-week high and low, moving averages |
 | `SplitsDividends` | Dividend rate and yield, payout ratio, dates, last split |
-| `AnalystRatings` | Consensus, target price, number of buy/hold/sell ratings |
-| `Holders`, `InsiderTransactions`, `ESGScores` | Holders, SEC Form 4 transactions (US shares), ESG scores |
+| `AnalystRatings` | Consensus (`Rating`), target price, number of buy/hold/sell ratings, number of analysts (`AnalystCount`) and the `Sentiment` label displayed by Barron's and MarketWatch |
+| `Holders`, `InsiderTransactions`, `ESGScores` | Holders, insider transactions (SEC Form 4 for US shares, otherwise those listed by the WSJ), ESG scores |
 | `Earnings`, `Financials` | Stored earnings history and financial statements |
+| `Competitors` | Competitors listed by the scraped providers (MarketWatch), numbered `0`, `1`… |
 | `Providers` | What each provider returned |
 | `Sources` | The source of each figure, e.g. `{"Highlights": {"PERatio": "YahooFinance", "PEGRatio": "database (2026-10-01)"}}` |
 | `ETF_Data` | Only for an ETF |
@@ -207,7 +210,9 @@ Each figure is taken, in this order, from:
 
 1. the Yahoo Finance answer of this request;
 2. the figures stored by the deep enrichment, reported as `database (date of the fetch)`;
-3. for the trailing P/E, the earnings per share and the dividend yield only, the scraped providers publishing the same quantity (Google Finance, Barron's, MarketWatch, WSJ, Investing.com).
+3. for the trailing P/E, the earnings per share and the dividend yield only, the scraped providers publishing the same quantity (Google Finance, Barron's, MarketWatch, WSJ, Investing.com); in `AnalystRatings`, the consensus label, the number of analysts and the sentiment displayed by Barron's and MarketWatch.
+
+`General` takes the ISIN, the country and the CIK that the instrument and Yahoo leave empty from the providers that answered without error: SEC EDGAR first, then the providers above, then the others.
 
 Estimates for the current year (Boursorama, ZoneBourse) and quarterly figures (Google Finance) are other quantities: they are never used as a fallback but remain available with `fmt=raw`.
 
@@ -251,7 +256,10 @@ Answer layout:
 }
 ```
 
-The figures are fetched from Yahoo Finance with the verified symbol (`meta.symbol`) and stored. Without a verified symbol nothing is fetched: the answer is what the database already holds, `meta.source` is `database` and `meta.note` gives the reason. Complete answers are cached 24 hours per instrument; a request receives only the sections it asked for.
+The figures are fetched from Yahoo Finance with the verified symbol (`meta.symbol`) and stored. The enrichment also fills the blank fields of the instrument's profile (sector, industry, summary, website…) and the blank exchange and currency of the listing the symbol was verified for; existing values are kept.
+
+- **Statements**: besides the totals, each statement holds the lines the ratios need: `total_current_assets`, `total_current_liabilities`, `ppe_net` and `accounts_payable` (balance sheet), `income_before_tax` (income statement). A bank or an insurer publishes no current assets nor liabilities: they stay `null`. A refresh never erases a stored figure: a line Yahoo no longer gives for a period keeps its stored value.
+- **Analyst ratings**: the mean, median, low and high price targets, the number of analysts and the votes of the current month. A value Yahoo does not give is `null` (unknown, not zero). Without a verified symbol nothing is fetched: the answer is what the database already holds, `meta.source` is `database` and `meta.note` gives the reason. Complete answers are cached 24 hours per instrument; a request receives only the sections it asked for.
 
 ---
 
@@ -729,7 +737,15 @@ The weights are shared among the models computed by the request: with `fcf` and 
 
 **Inputs come from the database only.** The service reads the highlights, the annual statements (grouped by fiscal year, five years), the earnings trend and the analyst ratings stored by the deep enrichment, and the last daily close of the main listing. Run `GET /fundamental/deep?ticker=...` first: a ticker that was never enriched answers `404` with the name of the missing data.
 
-**WACC.** Cost of equity by CAPM (risk-free rate + beta × equity risk premium), cost of debt from interest and debt, weights from market capitalisation and debt; the WACC is kept within 5–20 %. The risk-free rate is the 10-year rate of the **currency of the statements**: the US Treasury yield from FRED for USD (from the [Treasury yield curve](./treasury-curves.md) when FRED gives none, without key), the AAA euro area government rate from the ECB for EUR (see `GET /macro/rates`). Any other currency, or a source that gives no rate, uses `DCF_RISK_FREE_RATE`: a euro company is never discounted with the US rate. Missing inputs use documented defaults (beta 1, tax rate 25 %, cost of debt = risk-free rate + 2 points) and add a warning.
+**WACC.** Cost of equity by CAPM (risk-free rate + beta × equity risk premium), cost of debt from interest and debt, weights from market capitalisation and debt; the WACC is kept within 5–20 %. The risk-free rate is the 10-year rate of the **currency of the statements**:
+
+| Currency | Source, in this order |
+|---|---|
+| EUR | The AAA euro area government rate of the ECB (see `GET /macro/rates`), then the German 10-year yield of the OECD |
+| USD (and an unknown currency) | The 10-year Treasury yield of FRED, then of the [Treasury yield curve](./treasury-curves.md) (no key), then the US 10-year yield of the OECD |
+| Another currency the OECD covers (GBP, CHF, JPY, SEK, CAD, AUD…) | The monthly 10-year government bond yield of the OECD for the area of the currency |
+
+A currency without source (HKD, SGD, ISK, IDR…), or sources that give no rate, uses `DCF_RISK_FREE_RATE`, and a warning of the answer says why: a euro company is never discounted with the US rate. The OECD rate is the last month published, at most 3 months old (the OECD publishes a month about six weeks after its end); the euro takes Germany, the yield closest to an AAA one, because the euro area mean carries the credit risk of every member. Missing inputs use documented defaults (beta 1, tax rate 25 %, cost of debt = risk-free rate + 2 points) and add a warning.
 
 **Currency.** The valuation is made in the currency of the financial statements (Yahoo's `financialCurrency`, recorded by the deep enrichment); for statements enriched before Fonrex recorded it, in the currency of the listing of the price, until `GET /fundamental/deep?ticker=...&refresh=true`. The price is the last close of the main listing: a price in pence (`GBX`) is turned into pounds, a price in another currency (a US listing of a European company) is not converted — the upsides are then `null` and `warnings` says why.
 
@@ -737,7 +753,7 @@ The weights are shared among the models computed by the request: with `fcf` and 
 
 ## <span className="api-method get">GET</span> `/dcf/{ticker}`
 
-The **FCF model alone**, with the default assumptions: `consensus_value` is the FCF value. Cached 6 hours; `force_refresh=true` computes again. Use `/compare` for the three models, or `POST` to choose them.
+The **FCF model alone**, with the default assumptions: `consensus_value` is the FCF value. Cached 6 hours; `force_refresh=true` computes again. A valuation made with `DCF_RISK_FREE_RATE` although its currency has a source (the source failed for a moment) is not cached. Use `/compare` for the three models, or `POST` to choose them.
 
 ```bash
 curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/dcf/AIR.PA"
@@ -787,7 +803,7 @@ Answer layout:
 }
 ```
 
-The figures above are illustrative. Amounts and rates are decimal numbers serialised as **strings**. `currency` is the currency of the valuation, `price_currency` that of `current_price`. `models` is keyed by model (`fcf`, `eps`, `ddm`): each model gives its own `upside_pct` over the price, and its `warnings` says when a default or a cap was applied. `risk_free_rate_source` is `fred_live`, `fred_cached` or `fred_stale` (FRED), `ecb_live`, `ecb_cached` or `ecb_stale` (ECB), `env_fallback` (`DCF_RISK_FREE_RATE`) or `client_override` (your `POST` assumptions); `stale` is an older stored rate, used when the source could not be read. `risk_free_rate_currency` names the currency of a rate read from FRED or the ECB, and is `null` for the two others.
+The figures above are illustrative. Amounts and rates are decimal numbers serialised as **strings**. `currency` is the currency of the valuation, `price_currency` that of `current_price`. `models` is keyed by model (`fcf`, `eps`, `ddm`): each model gives its own `upside_pct` over the price, and its `warnings` says when a default or a cap was applied. `risk_free_rate_source` is `fred_live`, `fred_cached` or `fred_stale` (FRED), `treasury_live`, `treasury_cached` or `treasury_stale` (Treasury yield curve), `ecb_live`, `ecb_cached` or `ecb_stale` (ECB), `oecd_live`, `oecd_cached` or `oecd_stale` (OECD), `env_fallback` (`DCF_RISK_FREE_RATE`) or `client_override` (your `POST` assumptions); `stale` is an older stored rate, used when the source could not be read. `risk_free_rate_date` is the observation date of the rate (the first day of the month for an OECD rate). `risk_free_rate_currency` names the currency of a rate read from a source, and is `null` for the two others. With `env_fallback`, `warnings` gives the reason (`DCF_RISK_FREE_RATE (4.00 %) used: …`).
 
 ---
 
@@ -1172,6 +1188,120 @@ docker compose exec fonrex-api python scripts/load_fx_rates.py --currency USD GB
 ## In OpenBB Workspace
 
 Two widgets show these routes: **Fonrex Factor Exposure** (table) and **Fonrex Factor Returns** (cumulative returns chart). See the [OpenBB reference](./openbb.md).
+
+
+
+<!-- FILE: /docs/api-reference/risk.md -->
+
+---
+id: "risk"
+title: "Risk Metrics API Reference"
+sidebar_label: "Risk Metrics"
+description: "Volatility, drawdown, value at risk, Calmar, Sharpe and Sortino of a listing, measured on its stored daily prices with the short-term rate of its currency"
+---
+
+# Risk Metrics API Reference
+
+`GET /risk/{ticker}` measures the risk of a listing on the daily prices stored in your database: volatility, maximum drawdown, value at risk and expected shortfall, Calmar, Sharpe and Sortino. Nothing is fetched from a price source: ingest the prices first with `POST /historical/ingest` (see [Historical prices](./historical.md)).
+
+| Route | What it does |
+|---|---|
+| `GET /risk/{ticker}` | The risk metrics of a listing over its last years of daily closes |
+
+The same metrics are available as an [OpenBB widget](./openbb.md) (`fonrex_risk`) and as a Google Sheets formula (`=FONREX_RISK()`, see the [Google Sheets guide](../guides/google-sheets-connector.md)).
+
+---
+
+## <span className="api-method get">GET</span> `/risk/{ticker}`
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `years` | integer | `3` | Years of daily closes measured, before the last close stored (1 to 10) |
+| `confidence` | number | `0.95` | Confidence of the value at risk (0.5 to 0.999) |
+| `currency` | string | — | Currency of the listing to read, when the ticker names several |
+| `exchange` | string | — | Exchange of the listing to read |
+| `isin` | string | — | Instrument of the listing to read, when several share a ticker |
+| `force_refresh` | boolean | `false` | Measure again instead of returning the cached answer |
+
+```bash
+curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/risk/AIR.PA?years=3"
+```
+
+```json
+{
+  "ticker": "AIR.PA",
+  "listing": { "ticker": "AIR.PA", "isin": "NL0000235190", "currency": "EUR", "exchange": "XPAR" },
+  "years": 3,
+  "start": "2023-11-28",
+  "end": "2026-11-27",
+  "returns": 766,
+  "confidence": 0.95,
+  "annualized_return": 0.1184,
+  "annualized_volatility": 0.2457,
+  "max_drawdown": { "value": -0.2963, "peak": "2024-03-28", "trough": "2024-09-11", "recovery": "2025-05-19" },
+  "calmar_ratio": 0.3996,
+  "historical_var": -0.0231,
+  "historical_cvar": -0.0347,
+  "gaussian_var": -0.0249,
+  "gaussian_cvar": -0.0314,
+  "sharpe_ratio": 0.4021,
+  "sortino_ratio": 0.5712,
+  "risk_free_rate": {
+    "currency": "EUR",
+    "source": "OECD, 3-month interbank rate (EA20)",
+    "mean": 0.0298,
+    "first_observation": "2023-11-01",
+    "last_observation": "2026-09-01",
+    "reason": null
+  },
+  "unit": "ratio",
+  "warnings": []
+}
+```
+
+The figures above are illustrative.
+
+### What is measured
+
+- **Every figure is a ratio** (`0.12` for 12 %). **Losses are negative**: the drawdown, the VaR and the CVaR are returns.
+- **Returns** are simple daily returns between consecutive closes. They are measured on `adj_close` (dividends included) when every bar of the window has one; otherwise on the traded `close` of every bar, with a warning, so that the window never mixes the two bases.
+- **Annualised return**: geometric, 252 trading days a year. **Annualised volatility**: the sample standard deviation of the daily returns × √252.
+- **Maximum drawdown**: the deepest fall from a peak close, with the dates of the `peak`, the `trough` and the first close back at the peak (`recovery`, `null` when the price has not recovered).
+- **Historical VaR**: the `1 − confidence` quantile of the daily returns; **historical CVaR** (expected shortfall): the mean of the returns at or below it. A 95 % daily VaR of `-0.023` means that 5 % of the days lost 2.3 % or more.
+- **Gaussian VaR and CVaR**: the same measures on a normal distribution with the mean and standard deviation of the returns.
+- **Calmar**: the annualised return divided by the absolute maximum drawdown.
+- **Sharpe** and **Sortino**: computed on the excess return of each day over the risk-free rate of that day (an annual rate divided by 252). Sortino divides by the downside deviation below the risk-free rate.
+- At least 61 daily closes are needed in the window (60 returns). A figure that cannot be measured (no variation, no drawdown, no risk-free rate) is `null`, never `NaN`.
+
+### The risk-free rate of Sharpe and Sortino
+
+The rate is a **short-term rate in the currency of the listing**, read day by day:
+
+| Currency | Source | Frequency | A day without rate takes |
+|---|---|---|---|
+| USD | US Treasury par yield curve, 3-month maturity ([Treasury yield curves](./treasury-curves.md)) | Daily | The last day before it, at most 7 days earlier |
+| GBP | SONIA of the Bank of England, monthly mean (since 1997) | Monthly | The last month stored, at most 3 months earlier |
+| EUR, CHF, SEK, NOK, DKK, PLN, CZK, HUF, JPY, CAD, AUD… (24 currencies) | OECD, 3-month interbank rate of the area of the currency (`EA20` for the euro) | Monthly | The last month stored, at most 3 months earlier |
+
+- A currency of minor unit is read as its major one: `GBX` (pence) as `GBP`.
+- The OECD publishes a month about six weeks after its end, hence the 3 months carried. Its 3-month rate of the United Kingdom stopped in early 2026: the pound uses SONIA.
+- **Without a rate, no fixed rate is used.** A currency without source (HKD, SGD…), or a day beyond the bounds above, gives `sharpe_ratio` and `sortino_ratio` = `null`, `risk_free_rate.reason` says why, and a warning is added. Every other metric is still measured. `DCF_RISK_FREE_RATE` is never used here: a wrong rate over several years would give a wrong ratio without saying so.
+- `risk_free_rate.mean` is the mean annual rate over the days measured; `first_observation` and `last_observation` are the first and last day (USD) or month (OECD, SONIA) of the source that was used.
+
+The OECD and Bank of England rates are stored in `macro_observations` and read again when they are older than `OECD_REFRESH_HOURS` / `BOE_REFRESH_HOURS` (24 by default). After a failed reading (refused, quota, no answer), the source is not asked again for `OECD_RETRY_MINUTES` / `BOE_RETRY_MINUTES` (15 by default) and the stored rates are used. The OECD allows about 60 downloads an hour. To load the rates in advance:
+
+```bash
+docker compose exec fonrex-api python scripts/load_short_rates.py                 # whole history the first time, then the last 24 months
+docker compose exec fonrex-api python scripts/load_short_rates.py --source boe     # one source only: oecd, oecd_10y or boe
+docker compose exec fonrex-api python scripts/load_short_rates.py --force          # even when read recently
+```
+
+### Cache and errors
+
+- An answer is cached **6 hours** under a key holding every parameter. An ingestion of the ticker drops its cached answers. An answer without the rate of a currency that has a source (the source failed for a moment) is not cached.
+- `404`: no listing for the ticker, or fewer than 61 daily closes stored in the window — the message says how many are stored.
+- `422`: a series that cannot be measured (a close that is not positive).
+- `503`: the database is unavailable or not at the latest migration, or the risk service did not start (no database, or the OECD or Treasury provider unavailable).
 
 
 
@@ -1915,11 +2045,11 @@ The SEC files its data by company, under a **CIK** (Central Index Key). Fonrex n
 
 | Statement | Figures |
 |---|---|
-| Income | `revenue`, `gross_profit`, `operating_income`, `net_income`, `eps_basic`, `eps_diluted`, `shares_basic`, `shares_diluted`, `rd_expense`, `sga_expense`, `interest_expense`, `tax_provision` |
-| Balance sheet | `total_assets`, `total_liabilities`, `total_equity`, `cash_and_equivalents`, `short_term_investments`, `accounts_receivable`, `inventory`, `goodwill`, `intangible_assets`, `long_term_debt`, `retained_earnings` |
+| Income | `revenue`, `gross_profit`, `operating_income`, `net_income`, `eps_basic`, `eps_diluted`, `shares_basic`, `shares_diluted`, `rd_expense`, `sga_expense`, `interest_expense`, `tax_provision`, `income_before_tax` |
+| Balance sheet | `total_assets`, `total_liabilities`, `total_equity`, `cash_and_equivalents`, `short_term_investments`, `accounts_receivable`, `inventory`, `goodwill`, `intangible_assets`, `long_term_debt`, `retained_earnings`, `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable` |
 | Cash flow | `operating_cashflow`, `investing_cashflow`, `financing_cashflow`, `capex`, `dividends_paid`, `stock_repurchases`, `depreciation_amortization` |
 
-The names are those of the columns of `financial_statements`, so a figure of the SEC and the same figure of Yahoo have the same name.
+The names are those of the columns of `financial_statements`, so a figure of the SEC and the same figure of Yahoo have the same name. Only published facts are read: a figure the company does not tag stays absent, and a bank or an insurer (an unclassified balance sheet) has no current assets nor liabilities.
 
 ## Freshness
 
@@ -1930,6 +2060,17 @@ The facts of a company are read from the SEC the first time they are asked, all 
 - when the SEC does not answer, the stored figures are given with `load.status` = `failed` and the reason.
 
 Every answer says, in `load`, what was done: `fetched` (read now), `fresh` (read recently) or `failed`, with `last_filed` (the latest filing kept) and `facts` (the facts kept).
+
+To read the filings of every share of your catalogue at once:
+
+```bash
+docker compose exec fonrex-api python scripts/load_sec.py
+docker compose exec fonrex-api python scripts/load_sec.py --ticker AAPL JPM
+docker compose exec fonrex-api python scripts/load_sec.py --force          # read every company again
+docker compose exec fonrex-api python scripts/load_sec.py --recheck-cik    # look the CIK up again
+```
+
+Only the concepts Fonrex maps are stored. When a version maps new concepts (the lines of migration 030), read the companies again with `--force`. The funds are left out; the exit code is 1 when a share could not be read.
 
 The SEC asks every automated client to give a contact address. Set **`SEC_EDGAR_EMAIL`** to your own address: the API logs a warning at start-up while it is the address of the example.
 
@@ -2153,8 +2294,13 @@ The figures are those of the [SEC filings](./sec-filings.md#figures), with the s
 | `operating_income` | `ProfitLossFromOperatingActivities` |
 | `total_assets` | `Assets` |
 | `operating_cashflow` | `CashFlowsFromUsedInOperatingActivities` |
+| `income_before_tax` | `ProfitLossBeforeTax` |
+| `total_current_assets` | `CurrentAssets`, then the current assets other than those held for sale (Airbus, Pernod Ricard) |
+| `total_current_liabilities` | `CurrentLiabilities`, then the current liabilities other than those held for sale |
+| `ppe_net` | `PropertyPlantAndEquipment`, then `PropertyPlantAndEquipmentIncludingRightofuseAssets` (Airbus and Pernod Ricard since 2024) |
+| `accounts_payable` | `TradeAndOtherCurrentPayablesToTradeSuppliers`, then `TradeAndOtherCurrentPayables` |
 
-A figure the company does not tag is absent. The weighted average number of shares is seldom tagged in ESEF, and a bank has no revenue: in practice 14 to 21 of the 30 figures are filled, depending on the company.
+A figure the company does not tag is absent. The weighted average number of shares is seldom tagged in ESEF, and a bank has no revenue: in practice 14 to 21 of the 30 original figures are filled, depending on the company. The five lines added by migration 030 (35 figures in all) are read only when the company tags them: a pre-tax income that is not tagged (Airbus) is never computed.
 
 ## Freshness
 
@@ -2768,7 +2914,7 @@ A read-only key (`FONREX_READ_ONLY_API_KEYS`) is enough for every widget. CORS a
 
 ## Discovery files
 
-- `GET /widgets.json` — the 29 widgets: for each one, its name, category, type, route and parameters (`integrations/openbb/widgets.json`).
+- `GET /widgets.json` — the 30 widgets: for each one, its name, category, type, route and parameters (`integrations/openbb/widgets.json`).
 - `GET /apps.json` — two pre-assembled dashboards, **Fonrex — EU Markets** and **Fonrex — Screener & Macro** (`integrations/openbb/apps.json`).
 
 ## Routes
@@ -2799,6 +2945,7 @@ A read-only key (`FONREX_READ_ONLY_API_KEYS`) is enough for every widget. CORS a
 | `fonrex_index_constituents` | table | `GET /openbb/index/{index_name}/constituents` | `/index/{index_name}/constituents` |
 | `fonrex_factor_exposure` | table | `GET /openbb/factors/exposure/{ticker}` | `/factors/exposure/{ticker}` |
 | `fonrex_factor_returns` | chart | `GET /openbb/factors/{dataset}/chart` | `/factors/{dataset}` |
+| `fonrex_risk` | table | `GET /openbb/risk/{ticker}` (`years` 3 and `confidence` 0.95 by default) | `/risk/{ticker}` |
 | `fonrex_macro_indicator_chart` | chart | `GET /openbb/macro/indicators/{indicator}/chart` (`geo` EA,DE,FR,IT,ES and 10 years by default) | `/macro/indicators/{indicator}` |
 | `fonrex_treasury_curve` | chart | `GET /openbb/macro/treasury/curve/chart` (`curve` nominal, `compare` 1M,1Y by default) | `/macro/treasury/curve` |
 | `fonrex_treasury_spread` | chart | `GET /openbb/macro/treasury/series/chart` (`tenor` 10Y-2Y and 10 years by default) | `/macro/treasury/series` |
@@ -2810,6 +2957,8 @@ The macro widget takes a `currency` parameter (`USD`, `EUR`, or empty for both) 
 Each route takes the parameters of the route it adapts (see the corresponding API reference page), with a few differences: `/openbb/fundamental` has no `fmt`; `/openbb/technical/{ticker}/multi` has no `include_ohlcv` and defaults to `sma_20,ema_50,rsi_14`; `/openbb/technical/{ticker}/chart` defaults to `sma_20,rsi_14`; `/openbb/news/feed` returns 20 articles by default.
 
 The factor exposure widget takes `model` (`ff3`, `ff5`, `carhart`), `frequency` and `window`. Its rows give the annualised alpha, one beta per factor with its standard error and t-stat, the R², the adjusted R², the annualised residual volatility and the periods, then the currency the prices were converted from and the warnings. The factor returns widget draws the cumulative returns of each factor of a dataset (`RF` left out), in US dollars, over the last 10 years unless `start` is given. See [Fama/French factors](./factors.md).
+
+The risk widget takes `years` (1 to 10) and `confidence` (95 % or 99 %). Its rows give the period and the number of returns, the annualised return and volatility, the maximum drawdown with its peak, trough and recovery, the historical and Gaussian VaR and CVaR, Calmar, Sharpe and Sortino, and the risk-free rate used with its source — or why there is none. Returns, losses and rates are shown as percentages. See [Risk metrics](./risk.md).
 
 `GET /openbb/quote/{ticker}` never starts a realtime stream: the quote is real time once the ticker is subscribed with `POST /realtime/subscribe`, and the delayed Yahoo Finance price otherwise.
 

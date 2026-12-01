@@ -7,7 +7,7 @@ description: "The contribution rules of AGENTS.md and the test that holds each o
 
 # Architecture Rules & Guidelines
 
-`AGENTS.md`, at the root of the repository, is the contract for every contribution, human or automated. Each rule is held by a test: breaking one fails `make ci`.
+`AGENTS.md`, at the root of the repository, is the contract for every contribution, human or automated (`CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it). Each rule is held by a test: breaking one fails `make ci`, and most of them already fail `make fast`. A failing guard is fixed in the change, never by loosening the guard.
 
 | # | Rule | Held by |
 |---|---|---|
@@ -16,7 +16,7 @@ description: "The contribution rules of AGENTS.md and the test that holds each o
 | 3 | **Documents tell the truth.** Figures of `README.md` match the code; the tables of `ARCHITECTURE.md` list every route, migration and module | `tests/test_docs_consistency.py` |
 | 4 | **Providers load, or the failure is visible** (`PROVIDER_SPECS`, `/health`) | `tests/test_docs_consistency.py` |
 | 5 | **Units are declared** in `monitoring/units.py` | `tests/test_provider_units.py` |
-| 6 | **Coverage floors only go up**, one per provider | `tests/test_coverage_gate.py` |
+| 6 | **Coverage floors only go up**, one per provider | `tests/test_coverage_gate.py`, `tests/test_guard_ratchets.py` |
 | 7 | **Secure by default.** Every route needs a key unless declared public; a route that changes something is never a `GET` | `tests/test_auth_defaults.py` |
 | 8 | **The Docker image is self-contained**; `.env` never goes into it | `tests/test_docker_image.py` |
 | 9 | **The usage log never delays a response**; no IP stored unless asked | `tests/test_usage_recorder.py` |
@@ -30,6 +30,11 @@ description: "The contribution rules of AGENTS.md and the test that holds each o
 | 17 | **The CI tests on the database of an installation** (same TimescaleDB image) | `tests/test_ci_workflow.py` |
 | 18 | **Statements are read by fiscal year** (`financials/fiscal_years.py`) | `tests/test_fiscal_years.py` |
 | 19 | **A cache key holds every parameter that changes the answer** | `tests/test_cache_keys.py` |
+| 20 | **Guards never loosen.** Allowlists, line budgets, coverage floors, Ruff and mypy settings are compared with `main`: they may only get stricter | `tests/test_guard_ratchets.py` |
+| 21 | **Layers catch what they expect, and depend on ports.** No bare `except:`; adapters catch typed exceptions; `technical/` and `monitoring/` import no framework or database layer | `tests/test_exception_boundaries.py` |
+| 22 | **One thread boundary.** Synchronous code called from async code goes through `concurrency.run_sync` | `tests/test_async_boundary.py` |
+| 23 | **Deprecated calls do not come back** (`datetime.utcnow()`, `query(Model).get(id)`) | `tests/test_warning_hygiene.py` |
+| 24 | **Alembic is the only schema authority.** The application never creates or patches tables; the API accepts only a database at the current head | `tests/test_alembic_authority.py` |
 
 ## Layering
 

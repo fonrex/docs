@@ -66,7 +66,15 @@ curl -s -H "$AUTH" "http://localhost:5000/factors/exposure/AIR.PA?model=carhart"
 
 已存储的价格会对其所在地区的 Fama/French 因子（以美元计）进行回归：贝塔、t 统计量、年化阿尔法、R²。请参阅 [Fama/French 因子](../api-reference/factors.md)。
 
-## 5. 加入期货市场的头寸
+## 6. 衡量上市品种的风险 {#6-measure-the-risk-of-a-listing}
+
+```bash
+curl -s -H "$AUTH" "http://localhost:5000/risk/AIR.PA?years=3&confidence=0.99"
+```
+
+波动率、最大回撤、历史和高斯 VaR 与 CVaR、Calmar，以及基于该上市品种货币短期利率（美国国债、SONIA、OECD）的 Sharpe 和 Sortino，全部基于已存储的日线价格计算。请参阅[风险指标](../api-reference/risk.md)。
+
+## 7. 加入期货市场的头寸 {#7-add-the-positioning-of-the-futures-markets}
 
 CFTC 的交易商持仓报告每周给出美国期货市场中投机者的净持仓及其 COT 指数，这是一种可与价格结合使用的情绪信号：
 

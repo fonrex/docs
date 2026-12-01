@@ -26,12 +26,13 @@
 ## API Reference
 
 - [Asset & Listing API Reference](https://docs.fonrex.io/docs/api-reference/assets): Instruments, listings and end-of-day prices of the Fonrex catalogue
-- [Fundamental Financials API Reference](https://docs.fonrex.io/docs/api-reference/fundamentals): Multi-provider fundamentals in the EODHD layout and stored deep fundamentals
+- [Fundamental Financials API Reference](https://docs.fonrex.io/docs/api-reference/fundamentals): Multi-provider fundamentals in an EODHD-compatible layout and stored deep fundamentals
 - [Historical Ingestion API Reference](https://docs.fonrex.io/docs/api-reference/historical): Ingest end-of-day prices into TimescaleDB and read them back
 - [Realtime & WebSocket API Reference](https://docs.fonrex.io/docs/api-reference/realtime): WebSocket price stream, quote snapshots and stream subscriptions
 - [Technical Indicators API Reference](https://docs.fonrex.io/docs/api-reference/technical-indicators): 18 server-side technical indicators, multi-indicator requests, chart data and a screener
 - [DCF Valuation API Reference](https://docs.fonrex.io/docs/api-reference/valuation-dcf): Intrinsic value with three DCF models, dynamic WACC, model comparison, sensitivity matrix and macro rates
 - [Fama/French Factors API Reference](https://docs.fonrex.io/docs/api-reference/factors): Factor returns of the Kenneth French Data Library, factor exposure of a listing, and the ECB exchange rates used to compare it in US dollars
+- [Risk Metrics API Reference](https://docs.fonrex.io/docs/api-reference/risk): Volatility, drawdown, value at risk, Calmar, Sharpe and Sortino of a listing, measured on its stored daily prices with the short-term rate of its currency
 - [Macro Indicators API Reference (Eurostat)](https://docs.fonrex.io/docs/api-reference/macro-indicators): Inflation, unemployment, GDP growth and business surveys of the euro area and of each EU country, read from Eurostat and kept period by period
 - [US Treasury Yield Curves API Reference](https://docs.fonrex.io/docs/api-reference/treasury-curves): The daily yield curves of the US Treasury, nominal since 1990 and real (TIPS) since 2003: the curve of a day, maturities and spreads over time, breakeven inflation
 - [Commitments of Traders API Reference](https://docs.fonrex.io/docs/api-reference/cot): The weekly Commitments of Traders reports of the CFTC: positions of speculators and hedgers in the US futures markets (indices, rates, currencies, commodities), net position, COT index

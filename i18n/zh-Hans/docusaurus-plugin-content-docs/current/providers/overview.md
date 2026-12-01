@@ -7,7 +7,7 @@ description: "Fonrex 如何并行查询数据提供方、选择搜索词、验�
 
 # 数据提供方架构概览
 
-Fonrex 通过**数据提供方**从公开来源采集数据：14 个基本面数据提供方、4 个专用数据提供方、7 个新闻数据提供方，以及用于价格的 Yahoo Finance 和 TradingView。它们全部运行在您的实例内部，使用您的 IP 地址（或您的代理）。
+Fonrex 通过**数据提供方**从公开来源采集数据：14 个基本面数据提供方、9 个专用数据提供方（SEC EDGAR、JustETF、OpenFIGI、指数成分股、美国财政部、OECD、英格兰银行、CFTC、ESEF）、7 个新闻数据提供方，以及用于价格的 Yahoo Finance 和 TradingView。它们全部运行在您的实例内部，使用您的 IP 地址（或您的代理）。
 
 ## 一次 `/fundamental` 请求
 
@@ -35,7 +35,7 @@ JSON document with a Sources section (cached 1 hour)
 运行器按以下顺序，为每个数据提供方提供其所拥有的最可靠的标识符：
 
 1. 对于 Yahoo Finance，使用**为该上市品种验证过的代码**（根据 ISIN 查找，并以该上市品种的货币报价）。没有已验证代码的上市品种不会发送给 Yahoo，因为其裸 ticker 可能对应另一个金融工具。
-2. 对于 Google Finance，使用根据上市品种交易所构建的 ticker（`EPA:AIR`）；对于 Gurufocus，使用带 Yahoo 后缀的 ticker（`AIR.PA`）。
+2. 对于 Google Finance，使用根据上市品种交易所构建的 ticker（`EPA:AIR`）；对于 Gurufocus，使用带 Yahoo 后缀的 ticker（`AIR.PA`）。Investing 和 ZoneBourse 会同时收到 ticker 和 ISIN，以便选择后缀所指交易所的上市品种。
 3. 活动的 `provider_url` 映射，其次是活动的 `provider_ticker` 映射。
 4. ISIN，适用于按 ISIN 搜索的数据提供方（ZoneBourse、Investing、WSJ、MarketWatch、Fortuneo、BourseDirect、Boursorama、Gurufocus、InvestirLesEchos）。
 5. 请求中的 ticker。

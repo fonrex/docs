@@ -26,7 +26,7 @@ description: "为 OpenBB Workspace 组件提供数据的 /openbb 路由和发现
 
 ## 发现文件
 
-- `GET /widgets.json`——29 个组件：每个组件的名称、类别、类型、路由和参数（`integrations/openbb/widgets.json`）。
+- `GET /widgets.json`——30 个组件：每个组件的名称、类别、类型、路由和参数（`integrations/openbb/widgets.json`）。
 - `GET /apps.json`——两个预先组装好的仪表板：**Fonrex — EU Markets** 和 **Fonrex — Screener & Macro**（`integrations/openbb/apps.json`）。
 
 ## 路由
@@ -57,6 +57,7 @@ description: "为 OpenBB Workspace 组件提供数据的 /openbb 路由和发现
 | `fonrex_index_constituents` | table | `GET /openbb/index/{index_name}/constituents` | `/index/{index_name}/constituents` |
 | `fonrex_factor_exposure` | table | `GET /openbb/factors/exposure/{ticker}` | `/factors/exposure/{ticker}` |
 | `fonrex_factor_returns` | chart | `GET /openbb/factors/{dataset}/chart` | `/factors/{dataset}` |
+| `fonrex_risk` | table | `GET /openbb/risk/{ticker}`（默认 `years` 为 3，`confidence` 为 0.95） | `/risk/{ticker}` |
 | `fonrex_macro_indicator_chart` | chart | `GET /openbb/macro/indicators/{indicator}/chart`（默认 `geo` 为 EA,DE,FR,IT,ES，近 10 年） | `/macro/indicators/{indicator}` |
 | `fonrex_treasury_curve` | chart | `GET /openbb/macro/treasury/curve/chart`（默认 `curve` 为 nominal，`compare` 为 1M,1Y） | `/macro/treasury/curve` |
 | `fonrex_treasury_spread` | chart | `GET /openbb/macro/treasury/series/chart`（默认 `tenor` 为 10Y-2Y，近 10 年） | `/macro/treasury/series` |
@@ -68,6 +69,8 @@ description: "为 OpenBB Workspace 组件提供数据的 /openbb 路由和发现
 每个路由接受其所适配路由的参数（参见相应的 API 参考页面），但有少数差异：`/openbb/fundamental` 没有 `fmt`；`/openbb/technical/{ticker}/multi` 没有 `include_ohlcv`，默认为 `sma_20,ema_50,rsi_14`；`/openbb/technical/{ticker}/chart` 默认为 `sma_20,rsi_14`；`/openbb/news/feed` 默认返回 20 篇文章。
 
 因子暴露组件接受 `model`（`ff3`、`ff5`、`carhart`）、`frequency` 和 `window`。其各行给出年化阿尔法、每个因子的贝塔及其标准误和 t 统计量、R²、调整后 R²、年化残差波动率和周期数，然后是价格换算前的原始货币以及警告。因子收益组件绘制一个数据集中每个因子（不含 `RF`）以美元计的累计收益，默认显示最近 10 年，除非指定 `start`。请参阅 [Fama/French 因子](./factors.md)。
+
+风险组件接受 `years`（1 到 10）和 `confidence`（95 % 或 99 %）。其各行给出期间和收益率个数、年化收益率和波动率、最大回撤及其高点、低点和恢复日期、历史和高斯 VaR 与 CVaR、Calmar、Sharpe 和 Sortino，以及所用的无风险利率及其来源——或没有利率的原因。收益率、损失和利率以百分比显示。请参阅[风险指标](./risk.md)。
 
 `GET /openbb/quote/{ticker}` 从不启动实时数据流：当该代码已通过 `POST /realtime/subscribe` 订阅时，报价为实时报价，否则为 Yahoo Finance 的延迟价格。
 

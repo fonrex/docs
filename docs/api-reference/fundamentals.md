@@ -38,15 +38,16 @@ The document follows a layout compatible with the EODHD fundamentals format (sec
 
 | Section | Content |
 |---|---|
-| `General` | Name, ISIN, exchange, currency, country, sector and industry, description, address, website |
+| `General` | Name, ISIN, exchange, currency, country, CIK, sector and industry, description, address, website, IPO date (`IPODate`, a UTC date such as `1980-12-12`) |
 | `Highlights` | Market capitalisation, EBITDA, P/E, EPS, dividend yield, margins, returns, revenue… |
 | `Valuation` | Trailing and forward P/E, price/sales, price/book, enterprise value ratios |
 | `SharesStats` | Shares outstanding and float, insider and institution ownership, short interest |
 | `Technicals` | Beta, 52-week high and low, moving averages |
 | `SplitsDividends` | Dividend rate and yield, payout ratio, dates, last split |
-| `AnalystRatings` | Consensus, target price, number of buy/hold/sell ratings |
-| `Holders`, `InsiderTransactions`, `ESGScores` | Holders, SEC Form 4 transactions (US shares), ESG scores |
+| `AnalystRatings` | Consensus (`Rating`), target price, number of buy/hold/sell ratings, number of analysts (`AnalystCount`) and the `Sentiment` label displayed by Barron's and MarketWatch |
+| `Holders`, `InsiderTransactions`, `ESGScores` | Holders, insider transactions (SEC Form 4 for US shares, otherwise those listed by the WSJ), ESG scores |
 | `Earnings`, `Financials` | Stored earnings history and financial statements |
+| `Competitors` | Competitors listed by the scraped providers (MarketWatch), numbered `0`, `1`… |
 | `Providers` | What each provider returned |
 | `Sources` | The source of each figure, e.g. `{"Highlights": {"PERatio": "YahooFinance", "PEGRatio": "database (2026-10-01)"}}` |
 | `ETF_Data` | Only for an ETF |
@@ -55,7 +56,9 @@ Each figure is taken, in this order, from:
 
 1. the Yahoo Finance answer of this request;
 2. the figures stored by the deep enrichment, reported as `database (date of the fetch)`;
-3. for the trailing P/E, the earnings per share and the dividend yield only, the scraped providers publishing the same quantity (Google Finance, Barron's, MarketWatch, WSJ, Investing.com).
+3. for the trailing P/E, the earnings per share and the dividend yield only, the scraped providers publishing the same quantity (Google Finance, Barron's, MarketWatch, WSJ, Investing.com); in `AnalystRatings`, the consensus label, the number of analysts and the sentiment displayed by Barron's and MarketWatch.
+
+`General` takes the ISIN, the country and the CIK that the instrument and Yahoo leave empty from the providers that answered without error: SEC EDGAR first, then the providers above, then the others.
 
 Estimates for the current year (Boursorama, ZoneBourse) and quarterly figures (Google Finance) are other quantities: they are never used as a fallback but remain available with `fmt=raw`.
 
@@ -99,7 +102,10 @@ Answer layout:
 }
 ```
 
-The figures are fetched from Yahoo Finance with the verified symbol (`meta.symbol`) and stored. Without a verified symbol nothing is fetched: the answer is what the database already holds, `meta.source` is `database` and `meta.note` gives the reason. Complete answers are cached 24 hours per instrument; a request receives only the sections it asked for.
+The figures are fetched from Yahoo Finance with the verified symbol (`meta.symbol`) and stored. The enrichment also fills the blank fields of the instrument's profile (sector, industry, summary, website…) and the blank exchange and currency of the listing the symbol was verified for; existing values are kept.
+
+- **Statements**: besides the totals, each statement holds the lines the ratios need: `total_current_assets`, `total_current_liabilities`, `ppe_net` and `accounts_payable` (balance sheet), `income_before_tax` (income statement). A bank or an insurer publishes no current assets nor liabilities: they stay `null`. A refresh never erases a stored figure: a line Yahoo no longer gives for a period keeps its stored value.
+- **Analyst ratings**: the mean, median, low and high price targets, the number of analysts and the votes of the current month. A value Yahoo does not give is `null` (unknown, not zero). Without a verified symbol nothing is fetched: the answer is what the database already holds, `meta.source` is `database` and `meta.note` gives the reason. Complete answers are cached 24 hours per instrument; a request receives only the sections it asked for.
 
 ---
 

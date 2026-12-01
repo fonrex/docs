@@ -69,16 +69,42 @@ description: "Project history, feature additions, schema migrations, and version
 - **Gurufocus** reads the summary page of a share (`/stock/TSLA/summary`): GF Score, Piotroski F-Score, Beneish M-Score, Altman Z-Score, ROIC, PE, margins, debt to equity, EPS and revenue, each taken from its labelled row and checked against a range. Its search passes Cloudflare, the exchange of the suffix is kept, and the GF Score is read from the server-rendered page state when its badge is drawn in the browser.
 - **ZoneBourse** reads the analysts' consensus and target price (thousands kept), the MSCI ESG rating, the staff, and the valuation and financial tables (current fiscal year estimates).
 - **Investing** reads the French site (`fr.investing.com`) as well as the English one, and the key figures written as `<dt>`/`<dd>` pairs, whatever separates them.
+- **MSN** reads the `QuoteSummary` JSON service of MSN Finance (the quote page holds no fundamentals): quote, valuation, yield, margins, returns, debt, revenue and net income. New optional setting `MSN_FINANCE_API_KEY`.
+- **Barron's, MarketWatch and WSJ** fall back on the JSON quote service of their site (Dylan) when figures are missing from the page; a refused `entitlementToken` is replaced by one read again from the site. Barron's and MarketWatch give the analysts' rating, their number and a sentiment label (`AnalystCount` and `Sentiment` in `AnalystRatings` of `/fundamental`); MarketWatch lists the competitors (new `Competitors` section) and keeps only an answer about the ISIN asked; WSJ insider transactions fill `InsiderTransactions` when the SEC has none.
+- **Google Finance** keeps `SYMBOL:EXCHANGE` tickers and resolves an ISIN through the search of the site. **Investing** and **ZoneBourse** find the page with the search service of their site, choose the listing of the place of the ticker suffix, and read only their own pages; new optional settings `INVESTING_USER_AGENT` and `ZONEBOURSE_USER_AGENT`.
+- `/fundamental` fills the ISIN, country and CIK of `General` from SEC EDGAR, then the providers, and gives `IPODate` as a UTC date.
+- **Yahoo news** works again with yfinance 1.8.0 (Yahoo retired the endpoint of 1.7): every article was dropped before.
 
 ### Asset import
 - **Importing a file again no longer duplicates listings.** The enrichment fills the blank exchange of an imported listing; a row without exchange now matches the listing of the same instrument, ticker and currency on any exchange. `scripts/clean_listing_duplicates.py` (`--dry-run`, `--isin`) removes the duplicates older imports created. See [Import assets](../guides/import-assets.md#removing-listing-duplicates).
 - **One primary listing per instrument.** The importer takes into account the listings stored by an earlier batch or import. Migration 029 unmarks the extra primary listings (an active one is kept before an inactive one, then the oldest) and adds the partial unique index `uq_asset_listings_one_primary`.
+- **`scripts/clean_listing_duplicates.py --move-prices`** hands the prices of a duplicate to the kept listing once the two series agree, then deletes it. See [Import assets](../guides/import-assets.md#moving-the-prices-of-a-duplicate).
 
 ### Operations and documentation
 - **External PostgreSQL**: the entrypoint waits for the host and port of `DATABASE_URL` instead of always `db:5432`. See [Docker deployment](../deployment/docker.md#external-database).
 - **Swagger UI** (`/docs`) has an *Authorize* button: the OpenAPI document declares the `X-API-KEY` and Bearer schemes, the public paths need none. Enforcement is unchanged.
 - **Earnings history** is stored again: the enrichment read no row of what yfinance returns and `earnings_history` stayed empty. `period_end` and `surprise` are now filled.
 - **`fmt=eodhd`** is described as a layout compatible with the EODHD fundamentals format: Fonrex is not affiliated with EODHD and never calls it.
+
+### Risk metrics
+- **`GET /risk/{ticker}`**: volatility, maximum drawdown with its dates, historical and Gaussian VaR and CVaR, Calmar, Sharpe and Sortino of a listing, over its last 1 to 10 years of stored daily closes. See [Risk metrics](../api-reference/risk.md).
+- **The risk-free rate of the currency of the listing**, day by day: the 3-month Treasury rate for USD, the monthly SONIA of the Bank of England for GBP, the 3-month rate of the OECD for 24 other currencies. Without one, Sharpe and Sortino are left out and the answer says why: no fixed rate is used.
+- New providers **OECD** and **Bank of England** (23 providers); rates kept in `macro_observations`; new settings `OECD_REFRESH_HOURS`, `OECD_RETRY_MINUTES`, `BOE_REFRESH_HOURS`, `BOE_RETRY_MINUTES`; `scripts/load_short_rates.py`.
+- One **OpenBB widget** (30 in all): *Fonrex Risk*, in the *Factors* tab of the EU Markets app. One **Google Sheets** formula: `=FONREX_RISK(ticker, metric, years)`.
+
+### The 10-year rate of every currency in the DCF
+- **The DCF discounts each valuation with the 10-year rate of its currency**: the ECB for the euro, FRED or the Treasury for the dollar, then the monthly 10-year yield of the OECD for those and the other currencies it covers (Germany for the euro). New `risk_free_rate_source` values `oecd_live`, `oecd_cached`, `oecd_stale`.
+- `DCF_RISK_FREE_RATE` is used only without any source, with a warning saying why; such a valuation is not cached when its currency has a source.
+
+### Financial statements and enrichment
+- **Five new lines** in `financial_statements` (migration 030): `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable`, `income_before_tax`, filled by the enrichment from Yahoo; the SEC and ESEF filings map the same lines. `scripts/load_sec.py` (new) reads the SEC filings of the catalogue — `--force` once after the upgrade; `scripts/statements_coverage.py` reports which lines each source fills.
+- **A refresh no longer erases stored figures**: only the lines Yahoo gives are written, and an empty period creates no row. A one-off SQL step deletes the empty rows older versions created: see [Data model](../architecture/data-model.md#after-the-upgrade-to-migration-030).
+- **Analyst ratings** store the mean and median targets (the share price was stored as the mean), the number of analysts and the votes of the current month; an unknown value is `NULL`, not 0.
+- **The enrichment stores the profile** of the instrument (sector, industry, summary, website), also with `import_assets.py --enrich-only`. Yahoo's sector and industry are no longer copied into the `gic_*` columns. Yahoo's info is read once per enrichment.
+
+### Development
+- `make fast`: lint, typing (mypy in strict mode on the typed boundaries), migrations and the guard tests. `make ci` runs the TimescaleDB tests by itself when Docker is running. `make clean` works with GNU `find`.
+- Five new rules in `AGENTS.md` (20 to 24): guards never loosen, layers catch what they expect, one thread boundary, no deprecated calls, Alembic is the only schema authority. See [Architecture rules](architecture-rules.md).
 
 ## October 2026 — Secure defaults, per-listing prices, verified provider data
 

@@ -19,7 +19,15 @@ The weights are shared among the models computed by the request: with `fcf` and 
 
 **Inputs come from the database only.** The service reads the highlights, the annual statements (grouped by fiscal year, five years), the earnings trend and the analyst ratings stored by the deep enrichment, and the last daily close of the main listing. Run `GET /fundamental/deep?ticker=...` first: a ticker that was never enriched answers `404` with the name of the missing data.
 
-**WACC.** Cost of equity by CAPM (risk-free rate + beta × equity risk premium), cost of debt from interest and debt, weights from market capitalisation and debt; the WACC is kept within 5–20 %. The risk-free rate is the 10-year rate of the **currency of the statements**: the US Treasury yield from FRED for USD (from the [Treasury yield curve](./treasury-curves.md) when FRED gives none, without key), the AAA euro area government rate from the ECB for EUR (see `GET /macro/rates`). Any other currency, or a source that gives no rate, uses `DCF_RISK_FREE_RATE`: a euro company is never discounted with the US rate. Missing inputs use documented defaults (beta 1, tax rate 25 %, cost of debt = risk-free rate + 2 points) and add a warning.
+**WACC.** Cost of equity by CAPM (risk-free rate + beta × equity risk premium), cost of debt from interest and debt, weights from market capitalisation and debt; the WACC is kept within 5–20 %. The risk-free rate is the 10-year rate of the **currency of the statements**:
+
+| Currency | Source, in this order |
+|---|---|
+| EUR | The AAA euro area government rate of the ECB (see `GET /macro/rates`), then the German 10-year yield of the OECD |
+| USD (and an unknown currency) | The 10-year Treasury yield of FRED, then of the [Treasury yield curve](./treasury-curves.md) (no key), then the US 10-year yield of the OECD |
+| Another currency the OECD covers (GBP, CHF, JPY, SEK, CAD, AUD…) | The monthly 10-year government bond yield of the OECD for the area of the currency |
+
+A currency without source (HKD, SGD, ISK, IDR…), or sources that give no rate, uses `DCF_RISK_FREE_RATE`, and a warning of the answer says why: a euro company is never discounted with the US rate. The OECD rate is the last month published, at most 3 months old (the OECD publishes a month about six weeks after its end); the euro takes Germany, the yield closest to an AAA one, because the euro area mean carries the credit risk of every member. Missing inputs use documented defaults (beta 1, tax rate 25 %, cost of debt = risk-free rate + 2 points) and add a warning.
 
 **Currency.** The valuation is made in the currency of the financial statements (Yahoo's `financialCurrency`, recorded by the deep enrichment); for statements enriched before Fonrex recorded it, in the currency of the listing of the price, until `GET /fundamental/deep?ticker=...&refresh=true`. The price is the last close of the main listing: a price in pence (`GBX`) is turned into pounds, a price in another currency (a US listing of a European company) is not converted — the upsides are then `null` and `warnings` says why.
 
@@ -27,7 +35,7 @@ The weights are shared among the models computed by the request: with `fcf` and 
 
 ## <span className="api-method get">GET</span> `/dcf/{ticker}`
 
-The **FCF model alone**, with the default assumptions: `consensus_value` is the FCF value. Cached 6 hours; `force_refresh=true` computes again. Use `/compare` for the three models, or `POST` to choose them.
+The **FCF model alone**, with the default assumptions: `consensus_value` is the FCF value. Cached 6 hours; `force_refresh=true` computes again. A valuation made with `DCF_RISK_FREE_RATE` although its currency has a source (the source failed for a moment) is not cached. Use `/compare` for the three models, or `POST` to choose them.
 
 ```bash
 curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/dcf/AIR.PA"
@@ -77,7 +85,7 @@ Answer layout:
 }
 ```
 
-The figures above are illustrative. Amounts and rates are decimal numbers serialised as **strings**. `currency` is the currency of the valuation, `price_currency` that of `current_price`. `models` is keyed by model (`fcf`, `eps`, `ddm`): each model gives its own `upside_pct` over the price, and its `warnings` says when a default or a cap was applied. `risk_free_rate_source` is `fred_live`, `fred_cached` or `fred_stale` (FRED), `ecb_live`, `ecb_cached` or `ecb_stale` (ECB), `env_fallback` (`DCF_RISK_FREE_RATE`) or `client_override` (your `POST` assumptions); `stale` is an older stored rate, used when the source could not be read. `risk_free_rate_currency` names the currency of a rate read from FRED or the ECB, and is `null` for the two others.
+The figures above are illustrative. Amounts and rates are decimal numbers serialised as **strings**. `currency` is the currency of the valuation, `price_currency` that of `current_price`. `models` is keyed by model (`fcf`, `eps`, `ddm`): each model gives its own `upside_pct` over the price, and its `warnings` says when a default or a cap was applied. `risk_free_rate_source` is `fred_live`, `fred_cached` or `fred_stale` (FRED), `treasury_live`, `treasury_cached` or `treasury_stale` (Treasury yield curve), `ecb_live`, `ecb_cached` or `ecb_stale` (ECB), `oecd_live`, `oecd_cached` or `oecd_stale` (OECD), `env_fallback` (`DCF_RISK_FREE_RATE`) or `client_override` (your `POST` assumptions); `stale` is an older stored rate, used when the source could not be read. `risk_free_rate_date` is the observation date of the rate (the first day of the month for an OECD rate). `risk_free_rate_currency` names the currency of a rate read from a source, and is `null` for the two others. With `env_fallback`, `warnings` gives the reason (`DCF_RISK_FREE_RATE (4.00 %) used: …`).
 
 ---
 

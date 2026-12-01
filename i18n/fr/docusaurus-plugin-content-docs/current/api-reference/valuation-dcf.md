@@ -19,7 +19,15 @@ Les poids sont partagés entre les modèles calculés par la requête : avec `fc
 
 **Les entrées proviennent uniquement de la base de données.** Le service lit les indicateurs clés, les états financiers annuels (regroupés par exercice, sur cinq ans), la tendance des résultats et les recommandations d'analystes enregistrés par l'enrichissement approfondi, ainsi que la dernière clôture journalière de la cotation principale. Lancez d'abord `GET /fundamental/deep?ticker=...` : un ticker qui n'a jamais été enrichi répond `404` avec le nom de la donnée manquante.
 
-**WACC.** Coût des fonds propres par le MEDAF (taux sans risque + bêta × prime de risque actions), coût de la dette à partir des intérêts et de la dette, pondérations à partir de la capitalisation boursière et de la dette ; le WACC est maintenu entre 5 et 20 %. Le taux sans risque est le taux à 10 ans de la **devise des états financiers** : le rendement du Trésor américain issu de FRED pour l'USD (de la [courbe de taux du Trésor](./treasury-curves.md) quand FRED n'en donne pas, sans clé), le taux des États AAA de la zone euro issu de la BCE pour l'EUR (voir `GET /macro/rates`). Toute autre devise, ou une source qui ne donne aucun taux, utilise `DCF_RISK_FREE_RATE` : une société en euros n'est jamais actualisée avec le taux américain. Les entrées manquantes prennent des valeurs par défaut documentées (bêta 1, taux d'imposition 25 %, coût de la dette = taux sans risque + 2 points) et ajoutent un avertissement.
+**WACC.** Coût des fonds propres par le MEDAF (taux sans risque + bêta × prime de risque actions), coût de la dette à partir des intérêts et de la dette, pondérations à partir de la capitalisation boursière et de la dette ; le WACC est maintenu entre 5 et 20 %. Le taux sans risque est le taux à 10 ans de la **devise des états financiers** :
+
+| Devise | Sources, dans cet ordre |
+|---|---|
+| EUR | Le taux des États AAA de la zone euro de la BCE (voir `GET /macro/rates`), puis le rendement allemand à 10 ans de l'OCDE |
+| USD (et une devise inconnue) | Le rendement du Trésor à 10 ans de FRED, puis de la [courbe de taux du Trésor](./treasury-curves.md) (sans clé), puis le rendement américain à 10 ans de l'OCDE |
+| Une autre devise couverte par l'OCDE (GBP, CHF, JPY, SEK, CAD, AUD…) | Le rendement mensuel des obligations d'État à 10 ans de l'OCDE pour la zone de la devise |
+
+Une devise sans source (HKD, SGD, ISK, IDR…), ou des sources qui ne donnent aucun taux, utilise `DCF_RISK_FREE_RATE`, et un avertissement de la réponse dit pourquoi : une société en euros n'est jamais actualisée avec le taux américain. Le taux de l'OCDE est le dernier mois publié, vieux de 3 mois au plus (l'OCDE publie un mois environ six semaines après sa fin) ; l'euro prend l'Allemagne, le rendement le plus proche d'un AAA, car la moyenne de la zone euro porte le risque de crédit de chaque membre. Les entrées manquantes prennent des valeurs par défaut documentées (bêta 1, taux d'imposition 25 %, coût de la dette = taux sans risque + 2 points) et ajoutent un avertissement.
 
 **Devise.** La valorisation est faite dans la devise des états financiers (le `financialCurrency` de Yahoo, enregistré par l'enrichissement approfondi) ; pour des états enrichis avant que Fonrex ne l'enregistre, dans la devise de la cotation du cours, jusqu'à `GET /fundamental/deep?ticker=...&refresh=true`. Le cours est la dernière clôture de la cotation principale : un cours en pence (`GBX`) est converti en livres, un cours dans une autre devise (une cotation américaine d'une société européenne) n'est pas converti — les potentiels sont alors `null` et `warnings` en donne la raison.
 
@@ -27,7 +35,7 @@ Les poids sont partagés entre les modèles calculés par la requête : avec `fc
 
 ## <span className="api-method get">GET</span> `/dcf/{ticker}`
 
-Le **modèle FCF seul**, avec les hypothèses par défaut : `consensus_value` est la valeur FCF. Mise en cache 6 heures ; `force_refresh=true` recalcule. Utilisez `/compare` pour les trois modèles, ou `POST` pour les choisir.
+Le **modèle FCF seul**, avec les hypothèses par défaut : `consensus_value` est la valeur FCF. Mise en cache 6 heures ; `force_refresh=true` recalcule. Une valorisation faite avec `DCF_RISK_FREE_RATE` alors que sa devise a une source (la source a échoué un moment) n'est pas mise en cache. Utilisez `/compare` pour les trois modèles, ou `POST` pour les choisir.
 
 ```bash
 curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/dcf/AIR.PA"
@@ -77,7 +85,7 @@ Structure de la réponse :
 }
 ```
 
-Les chiffres ci-dessus sont donnés à titre d'illustration. Les montants et les taux sont des nombres décimaux envoyés sous forme de **chaînes**. `currency` est la devise de la valorisation, `price_currency` celle de `current_price`. `models` est indexé par modèle (`fcf`, `eps`, `ddm`) : chaque modèle donne son propre `upside_pct` par rapport au cours, et ses `warnings` indiquent quand une valeur par défaut ou un plafond a été appliqué. `risk_free_rate_source` vaut `fred_live`, `fred_cached` ou `fred_stale` (FRED), `ecb_live`, `ecb_cached` ou `ecb_stale` (BCE), `env_fallback` (`DCF_RISK_FREE_RATE`) ou `client_override` (vos hypothèses en `POST`) ; `stale` est un taux enregistré plus ancien, utilisé quand la source n'a pas pu être lue. `risk_free_rate_currency` indique la devise d'un taux lu chez FRED ou à la BCE, et vaut `null` pour les deux autres.
+Les chiffres ci-dessus sont donnés à titre d'illustration. Les montants et les taux sont des nombres décimaux envoyés sous forme de **chaînes**. `currency` est la devise de la valorisation, `price_currency` celle de `current_price`. `models` est indexé par modèle (`fcf`, `eps`, `ddm`) : chaque modèle donne son propre `upside_pct` par rapport au cours, et ses `warnings` indiquent quand une valeur par défaut ou un plafond a été appliqué. `risk_free_rate_source` vaut `fred_live`, `fred_cached` ou `fred_stale` (FRED), `treasury_live`, `treasury_cached` ou `treasury_stale` (courbe du Trésor), `ecb_live`, `ecb_cached` ou `ecb_stale` (BCE), `oecd_live`, `oecd_cached` ou `oecd_stale` (OCDE), `env_fallback` (`DCF_RISK_FREE_RATE`) ou `client_override` (vos hypothèses en `POST`) ; `stale` est un taux enregistré plus ancien, utilisé quand la source n'a pas pu être lue. `risk_free_rate_date` est la date d'observation du taux (le premier jour du mois pour un taux de l'OCDE). `risk_free_rate_currency` indique la devise d'un taux lu à une source, et vaut `null` pour les deux autres. Avec `env_fallback`, `warnings` donne la raison (`DCF_RISK_FREE_RATE (4.00 %) used: …`).
 
 ---
 

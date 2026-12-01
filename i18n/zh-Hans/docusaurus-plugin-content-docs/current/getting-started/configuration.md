@@ -75,15 +75,19 @@ Fonrex 从环境变量读取设置。将 `.env.example` 复制为 `.env` 并进�
 |---|---|---|
 | `DCF_CACHE_TTL` | `21600` | DCF 响应在 Redis 中的有效期（6 小时） |
 | `DCF_DEFAULT_PROJECTION_YEARS` | `5` | 预测年数（3 到 10） |
-| `DCF_RISK_FREE_RATE` | `0.04` | 无风险利率（比率）：当财务报表货币的来源（USD 为 FRED，EUR 为 ECB）未给出利率时使用，其他货币也使用此值 |
+| `DCF_RISK_FREE_RATE` | `0.04` | DCF 的无风险利率（比率），仅在没有任何来源给出财务报表货币的 10 年期利率时使用（EUR 为 ECB，USD 为 FRED 或美国财政部，然后是 OECD 覆盖的这些货币及其他货币；HKD 或 SGD 没有来源）；此时结果会说明原因。取值在 -0.1 到 0.5 之间 |
 | `DCF_EQUITY_RISK_PREMIUM` | `0.055` | 股权风险溢价，以比率表示 |
 | `DCF_TERMINAL_GROWTH_RATE` | `0.025` | 永续增长率，以比率表示 |
-| `FRED_API_KEY` | *（空）* | 来自 fred.stlouisfed.org 的免费密钥，用于美国利率；没有密钥时依次使用美国国债收益率曲线的 10 年期利率（无需密钥）、已存储的利率或 `DCF_RISK_FREE_RATE` |
+| `FRED_API_KEY` | *（空）* | 来自 fred.stlouisfed.org 的免费密钥，用于美国利率；没有密钥时依次使用美国国债收益率曲线的 10 年期利率（无需密钥）、OECD、`DCF_RISK_FREE_RATE` |
 | `MACRO_RATES_CACHE_TTL` | `21600` | 宏观利率（FRED 和 ECB）在 Redis 中的有效期（6 小时） |
 | `ECB_API_URL` | `https://data-api.ecb.europa.eu/service/data` | 欧洲央行数据门户（欧元利率，免费，无需密钥）；仅在使用镜像时设置 |
 | `EUROSTAT_API_URL` | `https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data` | Eurostat（通胀、失业、GDP、调查；免费，无需密钥）；仅在使用镜像时设置 |
 | `EUROSTAT_REFRESH_HOURS` | `24` | 再次读取 Eurostat 序列前的小时数（1 到 720） |
 | `TREASURY_REFRESH_HOURS` | `12` | 再次读取美国国债收益率曲线当年数据前的小时数（1 到 720）；在年末之后读取过的过去年份不再重新读取 |
+| `OECD_REFRESH_HOURS` | `24` | 再次读取 OECD 利率前的小时数（3 个月和 10 年期，所有国家，自 1990 年起按月；免费，无需密钥，每小时约 60 次下载）（1 到 720） |
+| `OECD_RETRY_MINUTES` | `15` | 读取失败后再次请求 OECD 前的分钟数；期间使用已存储的利率（1 到 1440） |
+| `BOE_REFRESH_HOURS` | `24` | 再次读取英格兰银行月度 SONIA（英镑利率，自 1997 年起；免费，无需密钥）前的小时数（1 到 720） |
+| `BOE_RETRY_MINUTES` | `15` | 读取失败后再次请求英格兰银行前的分钟数（1 到 1440） |
 | `COT_REFRESH_HOURS` | `24` | 再次读取交易商持仓报告当年数据前的小时数（1 到 720）；2016 年及以前的年份，以及在次年 1 月 15 日或之后读取过的更晚的过去年份，不再重新读取 |
 
 ## 因子与汇率 {#factors-and-exchange-rates}
@@ -117,7 +121,9 @@ Fonrex 从环境变量读取设置。将 `.env.example` 复制为 `.env` 并进�
 | `SEC_CHECK_TOLERANCE` | `0.01` | Yahoo 与 SEC 之间仍视为一致的最大相对差距，以比率表示（0 到 0.5） |
 | `ESEF_REFRESH_HOURS` | `24` | 重新读取一家公司 ESEF 报告索引之前的小时数（1 到 720）；已读取的报告不会再次读取，除非其文件发生变化 |
 | `OPENFIGI_API_KEY` | *（空）* | 可选的 OpenFIGI 密钥（更高的速率限制） |
-| `BARRONS_TOKEN`、`MARKETWATCH_TOKEN`、`WSJ_TOKEN` | *（空）* | 这些网站的可选 token |
+| `BARRONS_TOKEN`、`MARKETWATCH_TOKEN`、`WSJ_TOKEN` | *（空）* | 这些网站公开的 `entitlementToken`，发送给其搜索和报价服务。为空时：使用从其页面或脚本中读取的 token，或内置的 token。网站拒绝的 token（已过期）会被从其页面重新读取的 token 替换 |
+| `MSN_FINANCE_API_KEY` | *（空）* | MSN QuoteSummary 服务的公开密钥。为空时使用内置密钥；仅在 MSN 返回 HTTP 401 时设置 |
+| `ZONEBOURSE_USER_AGENT`、`INVESTING_USER_AGENT` | *（空）* | ZoneBourse 和 Investing.com 数据提供方（基本面和新闻）发送的 `User-Agent`。为空时：使用这些网站接受的 Safari `User-Agent` |
 | `MORNINGSTAR_SAL_API_KEY`、`MORNINGSTAR_SAL_REALTIME_TOKEN` | *（空）* | Morningstar JSON 服务的公开密钥；为空时使用内置值。仅当 MorningStar 返回 HTTP 401/403 时才需设置 |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | 单个数据提供方可同时执行的请求数（1 到 64） |
 | `FONREX_PROXY_URL` | *（空）* | 用于抓取网站的可选出站 HTTP 代理（不用于 yfinance 或 TradingView） |

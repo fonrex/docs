@@ -11,7 +11,7 @@ description: "Les 7 fournisseurs d'actualités, leurs correspondances et la déd
 
 | Module | Source | Méthode | Langue |
 |---|---|---|---|
-| `yfinance_news.py` | Yahoo Finance | `yfinance` (`ticker.news`), ticker tel que saisi | `en` |
+| `yfinance_news.py` | Yahoo Finance | `yfinance` (`Ticker.get_news(count=limit)`, le format de yfinance 1.8), ticker tel que saisi ; un article sans URL est ignoré | `en` |
 | `google_finance_news.py` | Google Finance | JSON intégré, HTML en solution de repli | Déduite du suffixe du ticker |
 | `zonebourse_news.py` | ZoneBourse | HTML | `fr` |
 | `boursorama_news.py` | Boursorama | HTML | `fr` |

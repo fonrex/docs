@@ -104,12 +104,13 @@ URL 和密钥存储在您 Google 账号的 Apps Script *用户属性*（user pro
 | `=FONREX_DIVIDEND_YIELD("AIR.PA")` | 股息收益率（比率） |
 | `=FONREX_INTRINSIC_VALUE("AIR.PA")` | DCF 共识价值 |
 | `=FONREX_RSI("AAPL")` | 14 周期 RSI |
+| `=FONREX_RISK("AIR.PA", "sharpe", 3)` | 基于最近 3 年（1 到 10）已存储日线价格的一项风险指标：`volatility`（默认）、`return`、`max_drawdown`、`calmar`、`var`、`cvar`（历史法，95 %）、`sharpe`、`sortino` 或 `risk_free_rate`。返回比率（0.2 = 20 %），损失为负；当 Sharpe 或 Sortino 没有利率时，返回 `N/A` 和原因 |
 
 Google 会将自定义公式的结果缓存 30 分钟；如需最新数据，请使用 **Refresh** 菜单项。
 
 ## 脚本调用了什么
 
-仅向您的实例发送带有 `Authorization: Bearer <key>` 的 `GET` 请求：菜单刷新调用 `/fundamental/deep`、`/dcf/{ticker}` 和 `/technical/{ticker}/multi`，其中两个公式调用 `/fundamental`。DCF 需要该 ticker 的深度基本面数据：请先刷新 *Fundamentals* 工作表。
+仅向您的实例发送带有 `Authorization: Bearer <key>` 的 `GET` 请求：菜单刷新调用 `/fundamental/deep`、`/dcf/{ticker}` 和 `/technical/{ticker}/multi`，其中两个公式调用 `/fundamental`，`FONREX_RISK` 调用 `/risk/{ticker}`（需要该 ticker 的日线价格：请先导入）。DCF 需要该 ticker 的深度基本面数据：请先刷新 *Fundamentals* 工作表。
 
 ## 限制
 
