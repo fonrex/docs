@@ -53,8 +53,13 @@ Les chiffres sont ceux des [dépôts SEC](./sec-filings.md#chiffres), sous les m
 | `operating_income` | `ProfitLossFromOperatingActivities` |
 | `total_assets` | `Assets` |
 | `operating_cashflow` | `CashFlowsFromUsedInOperatingActivities` |
+| `income_before_tax` | `ProfitLossBeforeTax` |
+| `total_current_assets` | `CurrentAssets`, puis l'actif courant hors actifs détenus en vue de la vente (Airbus, Pernod Ricard) |
+| `total_current_liabilities` | `CurrentLiabilities`, puis le passif courant hors passifs détenus en vue de la vente |
+| `ppe_net` | `PropertyPlantAndEquipment`, puis `PropertyPlantAndEquipmentIncludingRightofuseAssets` (Airbus et Pernod Ricard depuis 2024) |
+| `accounts_payable` | `TradeAndOtherCurrentPayablesToTradeSuppliers`, puis `TradeAndOtherCurrentPayables` |
 
-Un chiffre que la société ne balise pas est absent. Le nombre moyen pondéré d'actions est rarement balisé en ESEF, et une banque n'a pas de chiffre d'affaires : en pratique, 14 à 21 des 30 chiffres sont remplis, selon la société.
+Un chiffre que la société ne balise pas est absent. Le nombre moyen pondéré d'actions est rarement balisé en ESEF, et une banque n'a pas de chiffre d'affaires : en pratique, 14 à 21 des 30 chiffres d'origine sont remplis, selon la société. Les cinq lignes ajoutées par la migration 030 (35 chiffres en tout) ne sont lues que si la société les balise : un résultat avant impôt non balisé (Airbus) n'est jamais calculé.
 
 ## Fraîcheur
 

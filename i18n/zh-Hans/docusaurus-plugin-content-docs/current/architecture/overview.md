@@ -31,7 +31,7 @@ flowchart TD
         TV[TradingView]
         Scraped[13 scraped websites]
         NewsSites[7 news sources]
-        Specialised[SEC EDGAR, JustETF, Wikipedia, FRED, ECB]
+        Specialised[SEC EDGAR, JustETF, Wikipedia, FRED, ECB, OECD, Bank of England]
     end
 
     Redis[(Redis: cache + Pub/Sub)]
@@ -84,7 +84,7 @@ flowchart TD
 |---|---|
 | `routers/` | HTTP 适配器，每个功能一个模块 |
 | `use_cases/` | 基本面、专项数据提供方和实时功能的应用逻辑，位于端口之后 |
-| `historical/`, `technical/`, `news/`, `valuation/`, `monitoring/`, `macro/` | 功能服务 |
+| `historical/`, `technical/`, `news/`, `valuation/`, `factors/`, `risk/`, `monitoring/`, `macro/` | 功能服务 |
 | `database/`, `cache/` | SQLAlchemy 仓储、Redis |
 | `financials/providers/`, `news/providers/` | 数据提供方，全部基于 `BaseFinancialProvider` 构建 |
 | `realtime/` | 实时 worker 和 WebSocket 连接管理器 |

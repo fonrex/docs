@@ -69,16 +69,42 @@ description: "Historique du projet, ajouts de fonctionnalités, migrations de sc
 - **Gurufocus** lit la page de synthèse d'une action (`/stock/TSLA/summary`) : GF Score, Piotroski F-Score, Beneish M-Score, Altman Z-Score, ROIC, PE, marges, dette sur capitaux propres, BPA et chiffre d'affaires, chacun pris dans sa ligne libellée et contrôlé par une plage de valeurs. Sa recherche passe Cloudflare, la place du suffixe est conservée, et le GF Score est lu dans l'état de la page rendu par le serveur quand son badge est dessiné dans le navigateur.
 - **ZoneBourse** lit le consensus des analystes et l'objectif de cours (milliers conservés), la note ESG MSCI, l'effectif, et les tableaux de valorisation et financiers (estimations de l'exercice en cours).
 - **Investing** lit le site français (`fr.investing.com`) comme l'anglais, et les chiffres clés écrits en paires `<dt>`/`<dd>`, quoi qui les sépare.
+- **MSN** lit le service JSON `QuoteSummary` de MSN Finance (la page de cours ne contient aucun fondamental) : cotation, valorisation, rendement, marges, rentabilités, dette, chiffre d'affaires et résultat net. Nouveau réglage facultatif `MSN_FINANCE_API_KEY`.
+- **Barron's, MarketWatch et WSJ** se rabattent sur le service JSON de cotation de leur site (Dylan) quand des chiffres manquent sur la page ; un `entitlementToken` refusé est remplacé par un jeton relu sur le site. Barron's et MarketWatch donnent la recommandation des analystes, leur nombre et un libellé de sentiment (`AnalystCount` et `Sentiment` dans `AnalystRatings` de `/fundamental`) ; MarketWatch liste les concurrents (nouvelle section `Competitors`) et ne garde qu'une réponse sur l'ISIN demandé ; les transactions d'initiés du WSJ remplissent `InsiderTransactions` quand la SEC n'en a pas.
+- **Google Finance** garde les tickers `SYMBOLE:PLACE` et résout un ISIN par la recherche du site. **Investing** et **ZoneBourse** trouvent la page avec le service de recherche de leur site, choisissent la cotation de la place du suffixe du ticker et ne lisent que leurs propres pages ; nouveaux réglages facultatifs `INVESTING_USER_AGENT` et `ZONEBOURSE_USER_AGENT`.
+- `/fundamental` remplit l'ISIN, le pays et le CIK de `General` depuis SEC EDGAR, puis les fournisseurs, et donne `IPODate` comme une date UTC.
+- **Les actualités Yahoo** fonctionnent à nouveau avec yfinance 1.8.0 (Yahoo a retiré le point d'accès de la 1.7) : tous les articles étaient écartés auparavant.
 
 ### Import des actifs
 - **Réimporter un fichier ne duplique plus les cotations.** L'enrichissement remplit la place vide d'une cotation importée ; une ligne sans place correspond désormais à la cotation du même instrument, ticker et devise, quelle que soit sa place. `scripts/clean_listing_duplicates.py` (`--dry-run`, `--isin`) supprime les doublons créés par les anciens imports. Voir [Importer des actifs](../guides/import-assets.md#removing-listing-duplicates).
 - **Une seule cotation principale par instrument.** L'import tient compte des cotations enregistrées par un lot ou un import précédent. La migration 029 retire la marque des cotations principales en trop (une active est gardée avant une inactive, puis la plus ancienne) et ajoute l'index unique partiel `uq_asset_listings_one_primary`.
+- **`scripts/clean_listing_duplicates.py --move-prices`** donne les prix d'un doublon à la cotation gardée quand les deux séries concordent, puis le supprime. Voir [Import des actifs](../guides/import-assets.md#moving-the-prices-of-a-duplicate).
 
 ### Exploitation et documentation
 - **PostgreSQL externe** : l'entrypoint attend l'hôte et le port de `DATABASE_URL` au lieu de toujours `db:5432`. Voir [Déploiement Docker](../deployment/docker.md#external-database).
 - **Swagger UI** (`/docs`) a un bouton *Authorize* : le document OpenAPI déclare les schémas `X-API-KEY` et Bearer, les chemins publics n'en demandent aucun. Le contrôle de la clé est inchangé.
 - **L'historique des résultats** est de nouveau enregistré : l'enrichissement ne lisait aucune ligne de ce que renvoie yfinance et `earnings_history` restait vide. `period_end` et `surprise` sont maintenant remplis.
 - **`fmt=eodhd`** est décrit comme un format compatible avec le format de fondamentaux d'EODHD : Fonrex n'est pas affilié à EODHD et ne l'appelle jamais.
+
+### Mesures de risque {#risk-metrics}
+- **`GET /risk/{ticker}`** : volatilité, drawdown maximal avec ses dates, VaR et CVaR historiques et gaussiennes, Calmar, Sharpe et Sortino d'une cotation, sur ses 1 à 10 dernières années de clôtures journalières stockées. Voir [Mesures de risque](../api-reference/risk.md).
+- **Le taux sans risque de la devise de la cotation**, jour par jour : le taux à 3 mois du Trésor pour l'USD, le SONIA mensuel de la Banque d'Angleterre pour la GBP, le taux à 3 mois de l'OCDE pour 24 autres devises. Sans taux, Sharpe et Sortino sont laissés de côté et la réponse dit pourquoi : aucun taux fixe n'est utilisé.
+- Nouveaux fournisseurs **OCDE** et **Banque d'Angleterre** (23 fournisseurs) ; taux gardés dans `macro_observations` ; nouveaux réglages `OECD_REFRESH_HOURS`, `OECD_RETRY_MINUTES`, `BOE_REFRESH_HOURS`, `BOE_RETRY_MINUTES` ; `scripts/load_short_rates.py`.
+- Un **widget OpenBB** (30 en tout) : *Fonrex Risk*, dans l'onglet *Factors* de l'app EU Markets. Une formule **Google Sheets** : `=FONREX_RISK(ticker, metric, years)`.
+
+### Le taux à 10 ans de chaque devise dans le DCF {#the-10-year-rate-of-every-currency-in-the-dcf}
+- **Le DCF actualise chaque valorisation au taux à 10 ans de sa devise** : la BCE pour l'euro, FRED ou le Trésor pour le dollar, puis le rendement mensuel à 10 ans de l'OCDE pour celles-ci et les autres devises qu'elle couvre (l'Allemagne pour l'euro). Nouvelles valeurs de `risk_free_rate_source` : `oecd_live`, `oecd_cached`, `oecd_stale`.
+- `DCF_RISK_FREE_RATE` n'est utilisé que sans aucune source, avec un avertissement qui dit pourquoi ; une telle valorisation n'est pas mise en cache quand sa devise a une source.
+
+### États financiers et enrichissement {#financial-statements-and-enrichment}
+- **Cinq nouvelles lignes** dans `financial_statements` (migration 030) : `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable`, `income_before_tax`, remplies par l'enrichissement depuis Yahoo ; les dépôts SEC et ESEF associent les mêmes lignes. `scripts/load_sec.py` (nouveau) lit les dépôts SEC du catalogue — `--force` une fois après la mise à jour ; `scripts/statements_coverage.py` indique quelles lignes chaque source remplit.
+- **Un rafraîchissement n'efface plus les chiffres stockés** : seules les lignes que Yahoo donne sont écrites, et une période vide ne crée pas de ligne. Une étape SQL ponctuelle supprime les lignes vides créées par les anciennes versions : voir [Modèle de données](../architecture/data-model.md#after-the-upgrade-to-migration-030).
+- **Les recommandations d'analystes** stockent les objectifs moyen et médian (le cours de l'action était stocké comme moyenne), le nombre d'analystes et les votes du mois en cours ; une valeur inconnue vaut `NULL`, pas 0.
+- **L'enrichissement stocke le profil** de l'instrument (secteur, industrie, résumé, site web), y compris avec `import_assets.py --enrich-only`. Le secteur et l'industrie de Yahoo ne sont plus copiés dans les colonnes `gic_*`. Les informations de Yahoo sont lues une seule fois par enrichissement.
+
+### Développement {#development}
+- `make fast` : lint, typage (mypy en mode strict sur les frontières typées), migrations et tests des garde-fous. `make ci` lance de lui-même les tests TimescaleDB quand Docker tourne. `make clean` fonctionne avec le `find` de GNU.
+- Cinq nouvelles règles dans `AGENTS.md` (20 à 24) : les garde-fous ne se relâchent jamais, les couches attrapent ce qu'elles attendent, une seule frontière de threads, pas d'appels obsolètes, Alembic est la seule autorité du schéma. Voir [Règles d'architecture](architecture-rules.md).
 
 ## Octobre 2026 — Sécurité par défaut, prix par cotation, données fournisseurs vérifiées
 

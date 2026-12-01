@@ -75,15 +75,19 @@ Les clients envoient une clé sous la forme `Authorization: Bearer <key>` ou `X-
 |---|---|---|
 | `DCF_CACHE_TTL` | `21600` | Durée de vie d'une réponse DCF dans Redis (6 h) |
 | `DCF_DEFAULT_PROJECTION_YEARS` | `5` | Années de projection (3 à 10) |
-| `DCF_RISK_FREE_RATE` | `0.04` | Taux sans risque, en ratio, quand la source de la devise des états financiers (FRED pour l'USD, la BCE pour l'EUR) n'en donne aucun, et pour toute autre devise |
+| `DCF_RISK_FREE_RATE` | `0.04` | Taux sans risque d'un DCF, en ratio, utilisé seulement quand aucune source ne donne le taux à 10 ans de la devise des états financiers (la BCE pour l'EUR, FRED ou le Trésor pour l'USD, puis l'OCDE pour celles-ci et les autres devises qu'elle couvre ; HKD ou SGD n'en ont pas) ; la réponse dit alors pourquoi. Entre -0,1 et 0,5 |
 | `DCF_EQUITY_RISK_PREMIUM` | `0.055` | Prime de risque actions, sous forme de ratio |
 | `DCF_TERMINAL_GROWTH_RATE` | `0.025` | Taux de croissance terminal, sous forme de ratio |
-| `FRED_API_KEY` | *(vide)* | Clé gratuite de fred.stlouisfed.org pour le taux américain ; sans elle, le taux à 10 ans de la courbe du Trésor (sans clé), puis le taux enregistré ou `DCF_RISK_FREE_RATE`, est utilisé |
+| `FRED_API_KEY` | *(vide)* | Clé gratuite de fred.stlouisfed.org pour le taux américain ; sans elle, le taux à 10 ans de la courbe du Trésor (sans clé), puis l'OCDE, puis `DCF_RISK_FREE_RATE`, est utilisé |
 | `MACRO_RATES_CACHE_TTL` | `21600` | Durée de vie des taux macroéconomiques (FRED et BCE) dans Redis (6 h) |
 | `ECB_API_URL` | `https://data-api.ecb.europa.eu/service/data` | Portail de données de la BCE (taux en euros, gratuit, sans clé) ; à définir seulement pour utiliser un miroir |
 | `EUROSTAT_API_URL` | `https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data` | Eurostat (inflation, chômage, PIB, enquêtes ; gratuit, sans clé) ; à définir seulement pour utiliser un miroir |
 | `EUROSTAT_REFRESH_HOURS` | `24` | Heures avant qu'une série Eurostat soit relue (1 à 720) |
 | `TREASURY_REFRESH_HOURS` | `12` | Heures avant que l'année en cours d'une courbe du Trésor soit relue (1 à 720) ; une année passée lue après sa fin n'est plus jamais relue |
+| `OECD_REFRESH_HOURS` | `24` | Heures avant que les taux de l'OCDE (3 mois et 10 ans, tous les pays, mensuels depuis 1990 ; gratuit, sans clé, environ 60 téléchargements par heure) soient relus (1 à 720) |
+| `OECD_RETRY_MINUTES` | `15` | Minutes avant de redemander l'OCDE après une lecture ratée ; les taux stockés sont utilisés entre-temps (1 à 1440) |
+| `BOE_REFRESH_HOURS` | `24` | Heures avant que le SONIA mensuel de la Banque d'Angleterre (le taux de la livre, depuis 1997 ; gratuit, sans clé) soit relu (1 à 720) |
+| `BOE_RETRY_MINUTES` | `15` | Minutes avant de redemander la Banque d'Angleterre après une lecture ratée (1 à 1440) |
 | `COT_REFRESH_HOURS` | `24` | Heures avant que l'année en cours d'un rapport Commitments of Traders soit relue (1 à 720) ; les années jusqu'en 2016, et une année passée plus récente lue à partir du 15 janvier de l'année suivante, ne sont plus jamais relues |
 
 ## Facteurs et taux de change {#factors-and-exchange-rates}
@@ -117,7 +121,9 @@ Les clients envoient une clé sous la forme `Authorization: Bearer <key>` ou `X-
 | `SEC_CHECK_TOLERANCE` | `0.01` | Plus grand écart relatif entre Yahoo et la SEC encore compté comme un accord, sous forme de ratio (0 à 0,5) |
 | `ESEF_REFRESH_HOURS` | `24` | Heures avant de relire l'index des rapports ESEF d'une société (1 à 720) ; un rapport déjà lu n'est jamais relu, sauf si son fichier change |
 | `OPENFIGI_API_KEY` | *(vide)* | Clé OpenFIGI facultative (limite de débit plus élevée) |
-| `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN` | *(vide)* | Jetons facultatifs de ces sites web |
+| `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN` | *(vide)* | `entitlementToken` public de ces sites, envoyé à leurs services de recherche et de cotation. Vide : le jeton lu dans leurs pages ou scripts, ou celui intégré. Un jeton refusé par le site (expiré) est remplacé par un jeton relu dans ses pages |
+| `MSN_FINANCE_API_KEY` | *(vide)* | Clé publique du service QuoteSummary de MSN. Vide : la clé intégrée ; à renseigner seulement si MSN répond HTTP 401 |
+| `ZONEBOURSE_USER_AGENT`, `INVESTING_USER_AGENT` | *(vide)* | `User-Agent` envoyé par les fournisseurs ZoneBourse et Investing.com (fondamentaux et actualités). Vide : un `User-Agent` Safari accepté par ces sites |
 | `MORNINGSTAR_SAL_API_KEY`, `MORNINGSTAR_SAL_REALTIME_TOKEN` | *(vide)* | Clés publiques des services JSON de Morningstar ; vide utilise celles intégrées. À renseigner seulement si MorningStar répond HTTP 401/403 |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | Requêtes qu'un fournisseur peut exécuter en même temps (1 à 64) |
 | `FONREX_PROXY_URL` | *(vide)* | Proxy HTTP sortant facultatif pour les sites web scrapés (pas pour yfinance ni TradingView) |

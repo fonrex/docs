@@ -9,7 +9,7 @@ description: "使用锁定的依赖、本地数据库和质量门禁从源码运
 
 ## 前提条件
 
-- Python 3.12
+- Python 3.12 / 3.13
 - Docker 和 Docker Compose（用于数据库和 Redis）
 - Git 和 `make`
 
@@ -18,8 +18,8 @@ description: "使用锁定的依赖、本地数据库和质量门禁从源码运
 ```bash
 git clone https://github.com/fonrex/fonrex.git
 cd fonrex
-python3.12 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
+python3.12 -m venv .venv
+source .venv/bin/activate         # Windows: .venv\Scripts\activate
 ```
 
 ## 2. 安装锁定的依赖
@@ -57,7 +57,10 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ## 5. 运行质量门禁
 
 ```bash
-make ci
+make fast                         # 开发时的快速循环
+make ci                           # 完整门禁，即 CI 运行的内容
 ```
+
+存在 `.venv`（或 `venv`）时，`make` 目标会直接使用它，无需激活。
 
 参见[测试](testing.md)。提交 pull request 之前，请阅读[架构规则](architecture-rules.md)：每条规则都由一个测试保障。Pull request 标题遵循 Conventional Commits（`feat`、`fix`、`docs`、`chore`、`refactor`、`perf`、`test`），主题使用小写。

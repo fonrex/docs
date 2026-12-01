@@ -28,7 +28,8 @@ Fonrex is distributed under the **AGPL-3.0** license.
 | **Prices** | End-of-day history per listing (Yahoo Finance, TradingView fallback), daily/weekly/monthly bars, real-time quotes over WebSocket |
 | **Fundamentals** | One document in the EODHD layout built from Yahoo Finance, the stored deep fundamentals and 13 scraped websites, with the source of every figure |
 | **Technical indicators** | 18 indicators computed server-side with pandas-ta, multi-indicator requests and a screener |
-| **Valuation** | DCF with three models (FCF, EPS, DDM), dynamic WACC, model comparison and sensitivity matrix |
+| **Valuation** | DCF with three models (FCF, EPS, DDM), dynamic WACC discounted with the 10-year rate of the currency, model comparison and sensitivity matrix |
+| **Risk** | Volatility, maximum drawdown, value at risk, Calmar, Sharpe and Sortino of a listing, on the short-term rate of its currency |
 | **News** | 7 news providers, deduplicated by URL and title similarity |
 | **Data quality** | Range and consensus checks on every request, a daily canary run against known assets, alerts |
 | **Integrations** | OpenBB Workspace widgets, a Google Sheets template, a Zipline data bundle |
@@ -149,7 +150,15 @@ curl -s -H "$AUTH" "http://localhost:5000/factors/exposure/AIR.PA?model=carhart"
 
 The stored prices are regressed on the Fama/French factors of their region (in US dollars): betas, t-stats, annualised alpha, R². See [Fama/French factors](../api-reference/factors.md).
 
-## 5. Add the positioning of the futures markets
+## 6. Measure the risk of a listing
+
+```bash
+curl -s -H "$AUTH" "http://localhost:5000/risk/AIR.PA?years=3&confidence=0.99"
+```
+
+Volatility, maximum drawdown, historical and Gaussian VaR and CVaR, Calmar, and Sharpe and Sortino on the short-term rate of the listing's currency (US Treasury, SONIA, OECD), all measured on the stored daily prices. See [Risk metrics](../api-reference/risk.md).
+
+## 7. Add the positioning of the futures markets
 
 The Commitments of Traders of the CFTC give, every week, the net position of the speculators in the US futures markets and its COT index, a sentiment signal to combine with prices:
 
@@ -218,11 +227,11 @@ curl -s -X POST -H "X-API-KEY: $KEY" -H "Content-Type: application/json" \
   http://localhost:5000/dcf/AIR.PA
 ```
 
-`GET /dcf` computes the FCF model; `/compare` and a `POST` naming several models weigh FCF, EPS and DDM 50/30/20. WACC from CAPM with the 10-year rate of the currency of the statements (FRED for USD, the ECB for EUR). `wacc_params.cost_of_equity_model` (`ff3`, `ff5`, `carhart`) replaces the CAPM by a cost of equity from the [Fama/French factors](../api-reference/factors.md). See [Valuation & DCF](../api-reference/valuation-dcf.md).
+`GET /dcf` computes the FCF model; `/compare` and a `POST` naming several models weigh FCF, EPS and DDM 50/30/20. WACC from CAPM with the 10-year rate of the currency of the statements (FRED or the Treasury for USD, the ECB for EUR, the OECD for the other currencies it covers). `wacc_params.cost_of_equity_model` (`ff3`, `ff5`, `carhart`) replaces the CAPM by a cost of equity from the [Fama/French factors](../api-reference/factors.md). See [Valuation & DCF](../api-reference/valuation-dcf.md).
 
 ## 4. Google Sheets
 
-The template refreshes fundamentals, DCF and indicators for a watchlist, and offers `=FONREX_PE()`, `=FONREX_DIVIDEND_YIELD()`, `=FONREX_INTRINSIC_VALUE()` and `=FONREX_RSI()`. Google's servers reach your instance through a tunnel. See the [Google Sheets guide](../guides/google-sheets-connector.md).
+The template refreshes fundamentals, DCF and indicators for a watchlist, and offers `=FONREX_PE()`, `=FONREX_DIVIDEND_YIELD()`, `=FONREX_INTRINSIC_VALUE()`, `=FONREX_RSI()` and `=FONREX_RISK()`. Google's servers reach your instance through a tunnel. See the [Google Sheets guide](../guides/google-sheets-connector.md).
 
 ## 5. OpenBB Workspace
 
@@ -584,15 +593,19 @@ Clients send a key as `Authorization: Bearer <key>` or `X-API-KEY: <key>`. See [
 |---|---|---|
 | `DCF_CACHE_TTL` | `21600` | Lifetime of a DCF answer in Redis (6 h) |
 | `DCF_DEFAULT_PROJECTION_YEARS` | `5` | Projection years (3 to 10) |
-| `DCF_RISK_FREE_RATE` | `0.04` | Risk-free rate, as a ratio, when the source of the currency of the statements (FRED for USD, the ECB for EUR) gives none, and for every other currency |
+| `DCF_RISK_FREE_RATE` | `0.04` | Risk-free rate of a DCF, as a ratio, used only when no source gives the 10-year rate of the currency of the statements (the ECB for EUR, FRED or the Treasury for USD, then the OECD for those and the other currencies it covers; HKD or SGD have none); the answer then says why. Between -0.1 and 0.5 |
 | `DCF_EQUITY_RISK_PREMIUM` | `0.055` | Equity risk premium, as a ratio |
 | `DCF_TERMINAL_GROWTH_RATE` | `0.025` | Terminal growth rate, as a ratio |
-| `FRED_API_KEY` | *(empty)* | Free key from fred.stlouisfed.org for the US rate; without it the 10-year rate of the Treasury yield curve (no key), then the stored rate or `DCF_RISK_FREE_RATE`, is used |
+| `FRED_API_KEY` | *(empty)* | Free key from fred.stlouisfed.org for the US rate; without it the 10-year rate of the Treasury yield curve (no key), then the OECD, then `DCF_RISK_FREE_RATE`, is used |
 | `MACRO_RATES_CACHE_TTL` | `21600` | Lifetime of the macro rates (FRED and ECB) in Redis (6 h) |
 | `ECB_API_URL` | `https://data-api.ecb.europa.eu/service/data` | ECB Data Portal (euro rates, free, no key); set only to use a mirror |
 | `EUROSTAT_API_URL` | `https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data` | Eurostat (inflation, unemployment, GDP, surveys; free, no key); set only to use a mirror |
 | `EUROSTAT_REFRESH_HOURS` | `24` | Hours before a Eurostat series is read again (1 to 720) |
 | `TREASURY_REFRESH_HOURS` | `12` | Hours before the current year of a Treasury yield curve is read again (1 to 720); a past year read after its end is never read again |
+| `OECD_REFRESH_HOURS` | `24` | Hours before the OECD rates (3-month and 10-year, every country, monthly since 1990; free, no key, about 60 downloads an hour) are read again (1 to 720) |
+| `OECD_RETRY_MINUTES` | `15` | Minutes before the OECD is asked again after a failed reading; the stored rates are used meanwhile (1 to 1440) |
+| `BOE_REFRESH_HOURS` | `24` | Hours before the monthly SONIA of the Bank of England (the rate of the pound, since 1997; free, no key) is read again (1 to 720) |
+| `BOE_RETRY_MINUTES` | `15` | Minutes before the Bank of England is asked again after a failed reading (1 to 1440) |
 | `COT_REFRESH_HOURS` | `24` | Hours before the current year of a Commitments of Traders report is read again (1 to 720); the years up to 2016, and a later past year read from 15 January of the next year on, are never read again |
 
 ## Factors and exchange rates
@@ -626,7 +639,10 @@ Clients send a key as `Authorization: Bearer <key>` or `X-API-KEY: <key>`. See [
 | `SEC_CHECK_TOLERANCE` | `0.01` | Largest relative gap between Yahoo and the SEC still counted as a match, as a ratio (0 to 0.5) |
 | `ESEF_REFRESH_HOURS` | `24` | Hours before the index of the ESEF filings of a company is read again (1 to 720); a filing already read is never read again unless its file changes |
 | `OPENFIGI_API_KEY` | *(empty)* | Optional OpenFIGI key (higher rate limit) |
-| `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN` | *(empty)* | Optional tokens of these websites |
+| `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN` | *(empty)* | Public `entitlementToken` of these websites, sent to their search and quote services. Empty: the token read from their pages or scripts, or the one built in. A token the website refuses (expired) is replaced by one read again from its pages |
+| `MSN_FINANCE_API_KEY` | *(empty)* | Public key of the QuoteSummary service of MSN. Empty: the key built in; set it only if MSN answers HTTP 401 |
+| `ZONEBOURSE_USER_AGENT`, `INVESTING_USER_AGENT` | *(empty)* | `User-Agent` sent by the ZoneBourse and Investing.com providers (fundamentals and news). Empty: a Safari `User-Agent` these websites accept |
+| `MORNINGSTAR_SAL_API_KEY`, `MORNINGSTAR_SAL_REALTIME_TOKEN` | *(empty)* | Public keys of the Morningstar JSON services; empty uses the ones built in. Set them only if MorningStar answers HTTP 401/403 |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | Requests one provider may run at the same time (1 to 64) |
 | `FONREX_PROXY_URL` | *(empty)* | Optional outbound HTTP proxy for the scraped websites (not for yfinance or TradingView) |
 | `FONREX_PROXY_PROVIDERS` | *(empty)* | Providers that use the proxy, comma-separated; empty means all |
@@ -668,7 +684,7 @@ export FONREX_API_KEY="frx_live_..."   # the value of FONREX_API_KEY in .env
 AUTH="X-API-KEY: $FONREX_API_KEY"
 ```
 
-The interactive documentation of your instance is at `http://localhost:5000/docs`.
+The interactive documentation of your instance is at `http://localhost:5000/docs`. Click **Authorize**, paste your key in `X-API-KEY` (or `Bearer`), and the *Try it out* calls send it; Swagger UI keeps it across page reloads.
 
 ## 1. End-of-day prices
 
@@ -843,6 +859,8 @@ docker compose down -v                     # stop and DELETE the database and ca
 Development: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up` mounts the project folder on `/app`, so an edit only needs a restart.
 
 ## Backing up the database
+
+These commands use the `db` service. With a PostgreSQL server outside Compose, run `pg_dump` against that server instead (see [External database](../deployment/docker.md#external-database)).
 
 ```bash
 # Backup to one file on the host
@@ -1041,7 +1059,7 @@ See [Ingesting historical data](../guides/ingest-historical-data.md) for the way
 id: "fundamentals"
 title: "Fundamental Financials API Reference"
 sidebar_label: "Fundamentals"
-description: "Multi-provider fundamentals in the EODHD layout and stored deep fundamentals"
+description: "Multi-provider fundamentals in an EODHD-compatible layout and stored deep fundamentals"
 ---
 
 # Fundamental Financials API Reference
@@ -1064,7 +1082,7 @@ Ratios are ratios: a 0.32 % dividend yield is `0.0032`.
 | `exchange` | string | — | Exchange, to choose a listing |
 | `currency` | string | — | Currency, to choose a listing |
 | `provider` | string | all | One provider name, or several separated by commas, instead of all of them |
-| `fmt` | string | `eodhd` | `eodhd` (rendered document) or `raw` (the answer of each provider) |
+| `fmt` | string | `eodhd` | `eodhd` (rendered document, EODHD-compatible layout) or `raw` (the answer of each provider) |
 | `nocache` | boolean | `false` | Ignore the cached answer |
 
 ```bash
@@ -1073,17 +1091,20 @@ curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/fundamental?ticke
 
 ### The rendered document (`fmt=eodhd`)
 
+The document follows a layout compatible with the EODHD fundamentals format (section and field names), so that tools written for that format can read it. Fonrex is not affiliated with or endorsed by EODHD: the name only says which format the document follows, and no request is sent to EODHD.
+
 | Section | Content |
 |---|---|
-| `General` | Name, ISIN, exchange, currency, country, sector and industry, description, address, website |
+| `General` | Name, ISIN, exchange, currency, country, CIK, sector and industry, description, address, website, IPO date (`IPODate`, a UTC date such as `1980-12-12`) |
 | `Highlights` | Market capitalisation, EBITDA, P/E, EPS, dividend yield, margins, returns, revenue… |
 | `Valuation` | Trailing and forward P/E, price/sales, price/book, enterprise value ratios |
 | `SharesStats` | Shares outstanding and float, insider and institution ownership, short interest |
 | `Technicals` | Beta, 52-week high and low, moving averages |
 | `SplitsDividends` | Dividend rate and yield, payout ratio, dates, last split |
-| `AnalystRatings` | Consensus, target price, number of buy/hold/sell ratings |
-| `Holders`, `InsiderTransactions`, `ESGScores` | Holders, SEC Form 4 transactions (US shares), ESG scores |
+| `AnalystRatings` | Consensus (`Rating`), target price, number of buy/hold/sell ratings, number of analysts (`AnalystCount`) and the `Sentiment` label displayed by Barron's and MarketWatch |
+| `Holders`, `InsiderTransactions`, `ESGScores` | Holders, insider transactions (SEC Form 4 for US shares, otherwise those listed by the WSJ), ESG scores |
 | `Earnings`, `Financials` | Stored earnings history and financial statements |
+| `Competitors` | Competitors listed by the scraped providers (MarketWatch), numbered `0`, `1`… |
 | `Providers` | What each provider returned |
 | `Sources` | The source of each figure, e.g. `{"Highlights": {"PERatio": "YahooFinance", "PEGRatio": "database (2026-10-01)"}}` |
 | `ETF_Data` | Only for an ETF |
@@ -1092,7 +1113,9 @@ Each figure is taken, in this order, from:
 
 1. the Yahoo Finance answer of this request;
 2. the figures stored by the deep enrichment, reported as `database (date of the fetch)`;
-3. for the trailing P/E, the earnings per share and the dividend yield only, the scraped providers publishing the same quantity (Google Finance, Barron's, MarketWatch, WSJ, Investing.com).
+3. for the trailing P/E, the earnings per share and the dividend yield only, the scraped providers publishing the same quantity (Google Finance, Barron's, MarketWatch, WSJ, Investing.com); in `AnalystRatings`, the consensus label, the number of analysts and the sentiment displayed by Barron's and MarketWatch.
+
+`General` takes the ISIN, the country and the CIK that the instrument and Yahoo leave empty from the providers that answered without error: SEC EDGAR first, then the providers above, then the others.
 
 Estimates for the current year (Boursorama, ZoneBourse) and quarterly figures (Google Finance) are other quantities: they are never used as a fallback but remain available with `fmt=raw`.
 
@@ -1136,7 +1159,10 @@ Answer layout:
 }
 ```
 
-The figures are fetched from Yahoo Finance with the verified symbol (`meta.symbol`) and stored. Without a verified symbol nothing is fetched: the answer is what the database already holds, `meta.source` is `database` and `meta.note` gives the reason. Complete answers are cached 24 hours per instrument; a request receives only the sections it asked for.
+The figures are fetched from Yahoo Finance with the verified symbol (`meta.symbol`) and stored. The enrichment also fills the blank fields of the instrument's profile (sector, industry, summary, website…) and the blank exchange and currency of the listing the symbol was verified for; existing values are kept.
+
+- **Statements**: besides the totals, each statement holds the lines the ratios need: `total_current_assets`, `total_current_liabilities`, `ppe_net` and `accounts_payable` (balance sheet), `income_before_tax` (income statement). A bank or an insurer publishes no current assets nor liabilities: they stay `null`. A refresh never erases a stored figure: a line Yahoo no longer gives for a period keeps its stored value.
+- **Analyst ratings**: the mean, median, low and high price targets, the number of analysts and the votes of the current month. A value Yahoo does not give is `null` (unknown, not zero). Without a verified symbol nothing is fetched: the answer is what the database already holds, `meta.source` is `database` and `meta.note` gives the reason. Complete answers are cached 24 hours per instrument; a request receives only the sections it asked for.
 
 ---
 
@@ -1614,7 +1640,15 @@ The weights are shared among the models computed by the request: with `fcf` and 
 
 **Inputs come from the database only.** The service reads the highlights, the annual statements (grouped by fiscal year, five years), the earnings trend and the analyst ratings stored by the deep enrichment, and the last daily close of the main listing. Run `GET /fundamental/deep?ticker=...` first: a ticker that was never enriched answers `404` with the name of the missing data.
 
-**WACC.** Cost of equity by CAPM (risk-free rate + beta × equity risk premium), cost of debt from interest and debt, weights from market capitalisation and debt; the WACC is kept within 5–20 %. The risk-free rate is the 10-year rate of the **currency of the statements**: the US Treasury yield from FRED for USD (from the [Treasury yield curve](./treasury-curves.md) when FRED gives none, without key), the AAA euro area government rate from the ECB for EUR (see `GET /macro/rates`). Any other currency, or a source that gives no rate, uses `DCF_RISK_FREE_RATE`: a euro company is never discounted with the US rate. Missing inputs use documented defaults (beta 1, tax rate 25 %, cost of debt = risk-free rate + 2 points) and add a warning.
+**WACC.** Cost of equity by CAPM (risk-free rate + beta × equity risk premium), cost of debt from interest and debt, weights from market capitalisation and debt; the WACC is kept within 5–20 %. The risk-free rate is the 10-year rate of the **currency of the statements**:
+
+| Currency | Source, in this order |
+|---|---|
+| EUR | The AAA euro area government rate of the ECB (see `GET /macro/rates`), then the German 10-year yield of the OECD |
+| USD (and an unknown currency) | The 10-year Treasury yield of FRED, then of the [Treasury yield curve](./treasury-curves.md) (no key), then the US 10-year yield of the OECD |
+| Another currency the OECD covers (GBP, CHF, JPY, SEK, CAD, AUD…) | The monthly 10-year government bond yield of the OECD for the area of the currency |
+
+A currency without source (HKD, SGD, ISK, IDR…), or sources that give no rate, uses `DCF_RISK_FREE_RATE`, and a warning of the answer says why: a euro company is never discounted with the US rate. The OECD rate is the last month published, at most 3 months old (the OECD publishes a month about six weeks after its end); the euro takes Germany, the yield closest to an AAA one, because the euro area mean carries the credit risk of every member. Missing inputs use documented defaults (beta 1, tax rate 25 %, cost of debt = risk-free rate + 2 points) and add a warning.
 
 **Currency.** The valuation is made in the currency of the financial statements (Yahoo's `financialCurrency`, recorded by the deep enrichment); for statements enriched before Fonrex recorded it, in the currency of the listing of the price, until `GET /fundamental/deep?ticker=...&refresh=true`. The price is the last close of the main listing: a price in pence (`GBX`) is turned into pounds, a price in another currency (a US listing of a European company) is not converted — the upsides are then `null` and `warnings` says why.
 
@@ -1622,7 +1656,7 @@ The weights are shared among the models computed by the request: with `fcf` and 
 
 ## <span className="api-method get">GET</span> `/dcf/{ticker}`
 
-The **FCF model alone**, with the default assumptions: `consensus_value` is the FCF value. Cached 6 hours; `force_refresh=true` computes again. Use `/compare` for the three models, or `POST` to choose them.
+The **FCF model alone**, with the default assumptions: `consensus_value` is the FCF value. Cached 6 hours; `force_refresh=true` computes again. A valuation made with `DCF_RISK_FREE_RATE` although its currency has a source (the source failed for a moment) is not cached. Use `/compare` for the three models, or `POST` to choose them.
 
 ```bash
 curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/dcf/AIR.PA"
@@ -1672,7 +1706,7 @@ Answer layout:
 }
 ```
 
-The figures above are illustrative. Amounts and rates are decimal numbers serialised as **strings**. `currency` is the currency of the valuation, `price_currency` that of `current_price`. `models` is keyed by model (`fcf`, `eps`, `ddm`): each model gives its own `upside_pct` over the price, and its `warnings` says when a default or a cap was applied. `risk_free_rate_source` is `fred_live`, `fred_cached` or `fred_stale` (FRED), `ecb_live`, `ecb_cached` or `ecb_stale` (ECB), `env_fallback` (`DCF_RISK_FREE_RATE`) or `client_override` (your `POST` assumptions); `stale` is an older stored rate, used when the source could not be read. `risk_free_rate_currency` names the currency of a rate read from FRED or the ECB, and is `null` for the two others.
+The figures above are illustrative. Amounts and rates are decimal numbers serialised as **strings**. `currency` is the currency of the valuation, `price_currency` that of `current_price`. `models` is keyed by model (`fcf`, `eps`, `ddm`): each model gives its own `upside_pct` over the price, and its `warnings` says when a default or a cap was applied. `risk_free_rate_source` is `fred_live`, `fred_cached` or `fred_stale` (FRED), `treasury_live`, `treasury_cached` or `treasury_stale` (Treasury yield curve), `ecb_live`, `ecb_cached` or `ecb_stale` (ECB), `oecd_live`, `oecd_cached` or `oecd_stale` (OECD), `env_fallback` (`DCF_RISK_FREE_RATE`) or `client_override` (your `POST` assumptions); `stale` is an older stored rate, used when the source could not be read. `risk_free_rate_date` is the observation date of the rate (the first day of the month for an OECD rate). `risk_free_rate_currency` names the currency of a rate read from a source, and is `null` for the two others. With `env_fallback`, `warnings` gives the reason (`DCF_RISK_FREE_RATE (4.00 %) used: …`).
 
 ---
 
@@ -2057,6 +2091,120 @@ docker compose exec fonrex-api python scripts/load_fx_rates.py --currency USD GB
 ## In OpenBB Workspace
 
 Two widgets show these routes: **Fonrex Factor Exposure** (table) and **Fonrex Factor Returns** (cumulative returns chart). See the [OpenBB reference](./openbb.md).
+
+
+
+<!-- FILE: /docs/api-reference/risk.md -->
+
+---
+id: "risk"
+title: "Risk Metrics API Reference"
+sidebar_label: "Risk Metrics"
+description: "Volatility, drawdown, value at risk, Calmar, Sharpe and Sortino of a listing, measured on its stored daily prices with the short-term rate of its currency"
+---
+
+# Risk Metrics API Reference
+
+`GET /risk/{ticker}` measures the risk of a listing on the daily prices stored in your database: volatility, maximum drawdown, value at risk and expected shortfall, Calmar, Sharpe and Sortino. Nothing is fetched from a price source: ingest the prices first with `POST /historical/ingest` (see [Historical prices](./historical.md)).
+
+| Route | What it does |
+|---|---|
+| `GET /risk/{ticker}` | The risk metrics of a listing over its last years of daily closes |
+
+The same metrics are available as an [OpenBB widget](./openbb.md) (`fonrex_risk`) and as a Google Sheets formula (`=FONREX_RISK()`, see the [Google Sheets guide](../guides/google-sheets-connector.md)).
+
+---
+
+## <span className="api-method get">GET</span> `/risk/{ticker}`
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `years` | integer | `3` | Years of daily closes measured, before the last close stored (1 to 10) |
+| `confidence` | number | `0.95` | Confidence of the value at risk (0.5 to 0.999) |
+| `currency` | string | — | Currency of the listing to read, when the ticker names several |
+| `exchange` | string | — | Exchange of the listing to read |
+| `isin` | string | — | Instrument of the listing to read, when several share a ticker |
+| `force_refresh` | boolean | `false` | Measure again instead of returning the cached answer |
+
+```bash
+curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/risk/AIR.PA?years=3"
+```
+
+```json
+{
+  "ticker": "AIR.PA",
+  "listing": { "ticker": "AIR.PA", "isin": "NL0000235190", "currency": "EUR", "exchange": "XPAR" },
+  "years": 3,
+  "start": "2023-11-28",
+  "end": "2026-11-27",
+  "returns": 766,
+  "confidence": 0.95,
+  "annualized_return": 0.1184,
+  "annualized_volatility": 0.2457,
+  "max_drawdown": { "value": -0.2963, "peak": "2024-03-28", "trough": "2024-09-11", "recovery": "2025-05-19" },
+  "calmar_ratio": 0.3996,
+  "historical_var": -0.0231,
+  "historical_cvar": -0.0347,
+  "gaussian_var": -0.0249,
+  "gaussian_cvar": -0.0314,
+  "sharpe_ratio": 0.4021,
+  "sortino_ratio": 0.5712,
+  "risk_free_rate": {
+    "currency": "EUR",
+    "source": "OECD, 3-month interbank rate (EA20)",
+    "mean": 0.0298,
+    "first_observation": "2023-11-01",
+    "last_observation": "2026-09-01",
+    "reason": null
+  },
+  "unit": "ratio",
+  "warnings": []
+}
+```
+
+The figures above are illustrative.
+
+### What is measured
+
+- **Every figure is a ratio** (`0.12` for 12 %). **Losses are negative**: the drawdown, the VaR and the CVaR are returns.
+- **Returns** are simple daily returns between consecutive closes. They are measured on `adj_close` (dividends included) when every bar of the window has one; otherwise on the traded `close` of every bar, with a warning, so that the window never mixes the two bases.
+- **Annualised return**: geometric, 252 trading days a year. **Annualised volatility**: the sample standard deviation of the daily returns × √252.
+- **Maximum drawdown**: the deepest fall from a peak close, with the dates of the `peak`, the `trough` and the first close back at the peak (`recovery`, `null` when the price has not recovered).
+- **Historical VaR**: the `1 − confidence` quantile of the daily returns; **historical CVaR** (expected shortfall): the mean of the returns at or below it. A 95 % daily VaR of `-0.023` means that 5 % of the days lost 2.3 % or more.
+- **Gaussian VaR and CVaR**: the same measures on a normal distribution with the mean and standard deviation of the returns.
+- **Calmar**: the annualised return divided by the absolute maximum drawdown.
+- **Sharpe** and **Sortino**: computed on the excess return of each day over the risk-free rate of that day (an annual rate divided by 252). Sortino divides by the downside deviation below the risk-free rate.
+- At least 61 daily closes are needed in the window (60 returns). A figure that cannot be measured (no variation, no drawdown, no risk-free rate) is `null`, never `NaN`.
+
+### The risk-free rate of Sharpe and Sortino
+
+The rate is a **short-term rate in the currency of the listing**, read day by day:
+
+| Currency | Source | Frequency | A day without rate takes |
+|---|---|---|---|
+| USD | US Treasury par yield curve, 3-month maturity ([Treasury yield curves](./treasury-curves.md)) | Daily | The last day before it, at most 7 days earlier |
+| GBP | SONIA of the Bank of England, monthly mean (since 1997) | Monthly | The last month stored, at most 3 months earlier |
+| EUR, CHF, SEK, NOK, DKK, PLN, CZK, HUF, JPY, CAD, AUD… (24 currencies) | OECD, 3-month interbank rate of the area of the currency (`EA20` for the euro) | Monthly | The last month stored, at most 3 months earlier |
+
+- A currency of minor unit is read as its major one: `GBX` (pence) as `GBP`.
+- The OECD publishes a month about six weeks after its end, hence the 3 months carried. Its 3-month rate of the United Kingdom stopped in early 2026: the pound uses SONIA.
+- **Without a rate, no fixed rate is used.** A currency without source (HKD, SGD…), or a day beyond the bounds above, gives `sharpe_ratio` and `sortino_ratio` = `null`, `risk_free_rate.reason` says why, and a warning is added. Every other metric is still measured. `DCF_RISK_FREE_RATE` is never used here: a wrong rate over several years would give a wrong ratio without saying so.
+- `risk_free_rate.mean` is the mean annual rate over the days measured; `first_observation` and `last_observation` are the first and last day (USD) or month (OECD, SONIA) of the source that was used.
+
+The OECD and Bank of England rates are stored in `macro_observations` and read again when they are older than `OECD_REFRESH_HOURS` / `BOE_REFRESH_HOURS` (24 by default). After a failed reading (refused, quota, no answer), the source is not asked again for `OECD_RETRY_MINUTES` / `BOE_RETRY_MINUTES` (15 by default) and the stored rates are used. The OECD allows about 60 downloads an hour. To load the rates in advance:
+
+```bash
+docker compose exec fonrex-api python scripts/load_short_rates.py                 # whole history the first time, then the last 24 months
+docker compose exec fonrex-api python scripts/load_short_rates.py --source boe     # one source only: oecd, oecd_10y or boe
+docker compose exec fonrex-api python scripts/load_short_rates.py --force          # even when read recently
+```
+
+### Cache and errors
+
+- An answer is cached **6 hours** under a key holding every parameter. An ingestion of the ticker drops its cached answers. An answer without the rate of a currency that has a source (the source failed for a moment) is not cached.
+- `404`: no listing for the ticker, or fewer than 61 daily closes stored in the window — the message says how many are stored.
+- `422`: a series that cannot be measured (a close that is not positive).
+- `503`: the database is unavailable or not at the latest migration, or the risk service did not start (no database, or the OECD or Treasury provider unavailable).
 
 
 
@@ -2800,11 +2948,11 @@ The SEC files its data by company, under a **CIK** (Central Index Key). Fonrex n
 
 | Statement | Figures |
 |---|---|
-| Income | `revenue`, `gross_profit`, `operating_income`, `net_income`, `eps_basic`, `eps_diluted`, `shares_basic`, `shares_diluted`, `rd_expense`, `sga_expense`, `interest_expense`, `tax_provision` |
-| Balance sheet | `total_assets`, `total_liabilities`, `total_equity`, `cash_and_equivalents`, `short_term_investments`, `accounts_receivable`, `inventory`, `goodwill`, `intangible_assets`, `long_term_debt`, `retained_earnings` |
+| Income | `revenue`, `gross_profit`, `operating_income`, `net_income`, `eps_basic`, `eps_diluted`, `shares_basic`, `shares_diluted`, `rd_expense`, `sga_expense`, `interest_expense`, `tax_provision`, `income_before_tax` |
+| Balance sheet | `total_assets`, `total_liabilities`, `total_equity`, `cash_and_equivalents`, `short_term_investments`, `accounts_receivable`, `inventory`, `goodwill`, `intangible_assets`, `long_term_debt`, `retained_earnings`, `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable` |
 | Cash flow | `operating_cashflow`, `investing_cashflow`, `financing_cashflow`, `capex`, `dividends_paid`, `stock_repurchases`, `depreciation_amortization` |
 
-The names are those of the columns of `financial_statements`, so a figure of the SEC and the same figure of Yahoo have the same name.
+The names are those of the columns of `financial_statements`, so a figure of the SEC and the same figure of Yahoo have the same name. Only published facts are read: a figure the company does not tag stays absent, and a bank or an insurer (an unclassified balance sheet) has no current assets nor liabilities.
 
 ## Freshness
 
@@ -2815,6 +2963,17 @@ The facts of a company are read from the SEC the first time they are asked, all 
 - when the SEC does not answer, the stored figures are given with `load.status` = `failed` and the reason.
 
 Every answer says, in `load`, what was done: `fetched` (read now), `fresh` (read recently) or `failed`, with `last_filed` (the latest filing kept) and `facts` (the facts kept).
+
+To read the filings of every share of your catalogue at once:
+
+```bash
+docker compose exec fonrex-api python scripts/load_sec.py
+docker compose exec fonrex-api python scripts/load_sec.py --ticker AAPL JPM
+docker compose exec fonrex-api python scripts/load_sec.py --force          # read every company again
+docker compose exec fonrex-api python scripts/load_sec.py --recheck-cik    # look the CIK up again
+```
+
+Only the concepts Fonrex maps are stored. When a version maps new concepts (the lines of migration 030), read the companies again with `--force`. The funds are left out; the exit code is 1 when a share could not be read.
 
 The SEC asks every automated client to give a contact address. Set **`SEC_EDGAR_EMAIL`** to your own address: the API logs a warning at start-up while it is the address of the example.
 
@@ -3038,8 +3197,13 @@ The figures are those of the [SEC filings](./sec-filings.md#figures), with the s
 | `operating_income` | `ProfitLossFromOperatingActivities` |
 | `total_assets` | `Assets` |
 | `operating_cashflow` | `CashFlowsFromUsedInOperatingActivities` |
+| `income_before_tax` | `ProfitLossBeforeTax` |
+| `total_current_assets` | `CurrentAssets`, then the current assets other than those held for sale (Airbus, Pernod Ricard) |
+| `total_current_liabilities` | `CurrentLiabilities`, then the current liabilities other than those held for sale |
+| `ppe_net` | `PropertyPlantAndEquipment`, then `PropertyPlantAndEquipmentIncludingRightofuseAssets` (Airbus and Pernod Ricard since 2024) |
+| `accounts_payable` | `TradeAndOtherCurrentPayablesToTradeSuppliers`, then `TradeAndOtherCurrentPayables` |
 
-A figure the company does not tag is absent. The weighted average number of shares is seldom tagged in ESEF, and a bank has no revenue: in practice 14 to 21 of the 30 figures are filled, depending on the company.
+A figure the company does not tag is absent. The weighted average number of shares is seldom tagged in ESEF, and a bank has no revenue: in practice 14 to 21 of the 30 original figures are filled, depending on the company. The five lines added by migration 030 (35 figures in all) are read only when the company tags them: a pre-tax income that is not tagged (Airbus) is never computed.
 
 ## Freshness
 
@@ -3653,7 +3817,7 @@ A read-only key (`FONREX_READ_ONLY_API_KEYS`) is enough for every widget. CORS a
 
 ## Discovery files
 
-- `GET /widgets.json` — the 29 widgets: for each one, its name, category, type, route and parameters (`integrations/openbb/widgets.json`).
+- `GET /widgets.json` — the 30 widgets: for each one, its name, category, type, route and parameters (`integrations/openbb/widgets.json`).
 - `GET /apps.json` — two pre-assembled dashboards, **Fonrex — EU Markets** and **Fonrex — Screener & Macro** (`integrations/openbb/apps.json`).
 
 ## Routes
@@ -3684,6 +3848,7 @@ A read-only key (`FONREX_READ_ONLY_API_KEYS`) is enough for every widget. CORS a
 | `fonrex_index_constituents` | table | `GET /openbb/index/{index_name}/constituents` | `/index/{index_name}/constituents` |
 | `fonrex_factor_exposure` | table | `GET /openbb/factors/exposure/{ticker}` | `/factors/exposure/{ticker}` |
 | `fonrex_factor_returns` | chart | `GET /openbb/factors/{dataset}/chart` | `/factors/{dataset}` |
+| `fonrex_risk` | table | `GET /openbb/risk/{ticker}` (`years` 3 and `confidence` 0.95 by default) | `/risk/{ticker}` |
 | `fonrex_macro_indicator_chart` | chart | `GET /openbb/macro/indicators/{indicator}/chart` (`geo` EA,DE,FR,IT,ES and 10 years by default) | `/macro/indicators/{indicator}` |
 | `fonrex_treasury_curve` | chart | `GET /openbb/macro/treasury/curve/chart` (`curve` nominal, `compare` 1M,1Y by default) | `/macro/treasury/curve` |
 | `fonrex_treasury_spread` | chart | `GET /openbb/macro/treasury/series/chart` (`tenor` 10Y-2Y and 10 years by default) | `/macro/treasury/series` |
@@ -3695,6 +3860,8 @@ The macro widget takes a `currency` parameter (`USD`, `EUR`, or empty for both) 
 Each route takes the parameters of the route it adapts (see the corresponding API reference page), with a few differences: `/openbb/fundamental` has no `fmt`; `/openbb/technical/{ticker}/multi` has no `include_ohlcv` and defaults to `sma_20,ema_50,rsi_14`; `/openbb/technical/{ticker}/chart` defaults to `sma_20,rsi_14`; `/openbb/news/feed` returns 20 articles by default.
 
 The factor exposure widget takes `model` (`ff3`, `ff5`, `carhart`), `frequency` and `window`. Its rows give the annualised alpha, one beta per factor with its standard error and t-stat, the R², the adjusted R², the annualised residual volatility and the periods, then the currency the prices were converted from and the warnings. The factor returns widget draws the cumulative returns of each factor of a dataset (`RF` left out), in US dollars, over the last 10 years unless `start` is given. See [Fama/French factors](./factors.md).
+
+The risk widget takes `years` (1 to 10) and `confidence` (95 % or 99 %). Its rows give the period and the number of returns, the annualised return and volatility, the maximum drawdown with its peak, trough and recovery, the historical and Gaussian VaR and CVaR, Calmar, Sharpe and Sortino, and the risk-free rate used with its source — or why there is none. Returns, losses and rates are shown as percentages. See [Risk metrics](./risk.md).
 
 `GET /openbb/quote/{ticker}` never starts a realtime stream: the quote is real time once the ticker is subscribed with `POST /realtime/subscribe`, and the delayed Yahoo Finance price otherwise.
 
@@ -3766,7 +3933,8 @@ AssetImporter.run()  — batches of 200 rows
   └─ default mappings: YahooFinance and GoogleFinance
 ```
 
-- The first listing of an instrument is its **primary** listing; when none is primary yet, a listing in USD, GBP, JPY, CHF, CAD or AUD becomes primary.
+- The first listing of an instrument is its **primary** listing; when none is primary yet, a listing in USD, GBP, JPY, CHF, CAD or AUD becomes primary. The listings already stored by an earlier batch or import count: an instrument has **at most one primary listing**, enforced by the unique index `uq_asset_listings_one_primary` (migration 029).
+- A row whose exchange is known (from the file or the ticker suffix) matches the listing of that exchange only. A row **without exchange** matches the listing of the same instrument, ticker and currency whatever its exchange, the primary one first, then the oldest: the enrichment fills the blank exchange of an imported listing, and importing the file again must not create a second one.
 - The import makes **no network call**. The Yahoo Finance mapping it writes is the ticker of the file, not verified: the first ingestion or fundamentals request of the listing replaces it with the Yahoo symbol verified from the ISIN and the currency.
 
 ## Commands
@@ -3791,7 +3959,7 @@ A simple file name is looked up in `data/isin_data/`, then in the application fo
 
 ## Enrichment from Yahoo Finance
 
-The deep enrichment (highlights, financial statements, earnings, analyst ratings) is a separate step:
+The deep enrichment (profile, highlights, financial statements, earnings, analyst ratings) is a separate step:
 
 ```bash
 # One instrument
@@ -3801,7 +3969,7 @@ docker compose exec fonrex-api python import_assets.py --enrich-only --isin US03
 docker compose exec fonrex-api python import_assets.py --enrich-only --file data/etf.csv --limit 100
 ```
 
-`--enrich-only` needs `--isin` or `--file`. Yahoo is asked with the symbol verified for the primary listing; an instrument without a verified symbol is skipped and the log says why. `GET /fundamental/deep?ticker=...&refresh=true` does the same for one instrument through the API.
+`--enrich-only` needs `--isin` or `--file`. Yahoo is asked with the symbol verified for the primary listing; an instrument without a verified symbol is skipped and the log says why. The profile step fills the blank fields of the instrument (sector, industry, summary, website…) and the blank exchange and currency of the listing the symbol was verified for; existing values are kept. `GET /fundamental/deep?ticker=...&refresh=true` does the same for one instrument through the API.
 
 `make db-seed` imports the default catalogue and enriches it (`scripts/seed_database.py --enrich`).
 
@@ -3814,6 +3982,35 @@ docker compose exec fonrex-api python scripts/clean_isin_duplicates.py --diagnos
 docker compose exec fonrex-api python scripts/clean_isin_duplicates.py --dry-run         # run, then roll back
 docker compose exec fonrex-api python scripts/clean_isin_duplicates.py --create-index    # clean + unique index
 ```
+
+## Removing listing duplicates
+
+Before the matching rule above, importing a file again after its enrichment created a second listing (empty exchange) next to the enriched one. `scripts/clean_listing_duplicates.py` removes them and keeps the oldest listing:
+
+```bash
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --dry-run   # run, then roll back
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py             # cleanup
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --isin US0378331005 --dry-run
+```
+
+- A duplicate without prices is deleted, with its mappings.
+- Without `--move-prices`, a duplicate that holds prices is reported and kept. Prices are checked again right before each delete, so the script can run while the scheduler ingests.
+- When the deleted duplicate was the primary listing, the kept listing becomes primary.
+
+### Moving the prices of a duplicate
+
+A duplicate usually holds prices because an older import made it a primary listing too: they are the prices of the same instrument and currency as the kept listing. `--move-prices` hands them to the kept listing, then deletes the duplicate. Pause the scheduler while it runs, and rehearse first: the report gives the bars moved and dropped per listing.
+
+```bash
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --move-prices --dry-run
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --move-prices
+```
+
+- Each series (resolution) of the duplicate is checked on its own. When the kept listing holds bars at that resolution, the two series must agree on the sessions they share (close within 1 %; a close missing on one side only is a difference), and at least five sessions must be compared — for a duplicate series of five bars or fewer, as many as the shorter series holds.
+- When the kept listing holds no bars at that resolution, nothing can be compared: the series moves only if the kept listing ends up with a trusted Yahoo symbol (its own, or the one handed over by the duplicate), so that the next ingestion fetches it again in full.
+- All or nothing: if one series fails, nothing moves and the duplicate is reported with the comparison of each resolution. It may hold the prices of another instrument: check it by hand.
+- Otherwise the bars the kept listing lacks are moved; on a shared session the kept bar stays, and only the fields it lacks (volume, adjusted close…) are taken from the duplicate. A series that receives bars is fetched again in full at its next ingestion, on one adjustment basis. The weekly and monthly aggregates are refreshed on the range of the moved bars.
+- A trusted Yahoo symbol of the duplicate (verified, or set by hand) goes to the kept listing when that one has none; its other mappings are deleted with it.
 
 ## Next step
 
@@ -4474,12 +4671,13 @@ Then add tickers in column A of the **Watchlist** sheet (from row 2: `AAPL`, `AI
 | `=FONREX_DIVIDEND_YIELD("AIR.PA")` | Dividend yield (ratio) |
 | `=FONREX_INTRINSIC_VALUE("AIR.PA")` | DCF consensus value |
 | `=FONREX_RSI("AAPL")` | 14-period RSI |
+| `=FONREX_RISK("AIR.PA", "sharpe", 3)` | One risk metric over the last 3 years of daily prices stored (1 to 10): `volatility` (default), `return`, `max_drawdown`, `calmar`, `var`, `cvar` (historical, 95 %), `sharpe`, `sortino` or `risk_free_rate`. A ratio (0.2 = 20 %), losses negative; `N/A` and the reason when Sharpe or Sortino has no rate |
 
 Google caches custom formulas for 30 minutes; use the **Refresh** menu items for fresh data.
 
 ## What the script calls
 
-Only `GET` requests, with `Authorization: Bearer <key>`, to your instance: `/fundamental/deep`, `/dcf/{ticker}` and `/technical/{ticker}/multi` for the menu refreshes, and `/fundamental` for two of the formulas. The DCF needs the deep fundamentals of the ticker: refresh the *Fundamentals* sheet first.
+Only `GET` requests, with `Authorization: Bearer <key>`, to your instance: `/fundamental/deep`, `/dcf/{ticker}` and `/technical/{ticker}/multi` for the menu refreshes, `/fundamental` for two of the formulas, and `/risk/{ticker}` for `FONREX_RISK` (it needs the daily prices of the ticker: ingest them first). The DCF needs the deep fundamentals of the ticker: refresh the *Fundamentals* sheet first.
 
 ## Limitations
 
@@ -4533,7 +4731,7 @@ description: "Connect your self-hosted Fonrex instance to OpenBB Workspace widge
 
 1. In OpenBB Workspace, right-click on the dashboard and select **Add data** (or open the backend connections).
 2. Enter the URL of your instance, e.g. `http://localhost:5000` or `https://myfonrex.share.zrok.io`.
-3. OpenBB reads `/widgets.json` and lists the 29 widgets. This file and `/apps.json` answer without a key.
+3. OpenBB reads `/widgets.json` and lists the 30 widgets. This file and `/apps.json` answer without a key.
 
 ## Step 2 — Add the key
 
@@ -4554,7 +4752,7 @@ Every `/openbb/...` route requires it.
 - *Technical*: technical chart and multi-indicator chart
 - *News*: news of the ticker and global feed
 - *Watchlist*: batch quotes
-- *Factors*: Fama/French 5-factor exposure of the ticker and returns of the European factors
+- *Factors*: Fama/French 5-factor exposure of the ticker, returns of the European factors, and the risk of the ticker (3 years, VaR at 95 %)
 
 **Fonrex — Screener & Macro** — discovery:
 - *Screener*: technical screener (e.g. RSI < 30)
@@ -4599,6 +4797,7 @@ Import them from the Apps menu of OpenBB, or add widgets one by one to your own 
 | `fonrex_cot_extremes` | Fonrex COT Extremes | Macro | table |
 | `fonrex_factor_exposure` | Fonrex Factor Exposure | Factors | table |
 | `fonrex_factor_returns` | Fonrex Factor Returns | Factors | chart |
+| `fonrex_risk` | Fonrex Risk | Risk | table |
 
 The routes behind them are listed in the [OpenBB API reference](../api-reference/openbb.md).
 
@@ -4608,6 +4807,7 @@ The routes behind them are listed in the [OpenBB API reference](../api-reference
 - **Prices and indicators** need the ticker's prices in the database; the EOD widget ingests them on first use.
 - **DCF** needs the deep fundamentals of the ticker: open the deep fundamentals widget first.
 - **Factor exposure** needs the daily prices of the ticker (`POST /historical/ingest`, or open the EOD widget first); the factor files and the ECB exchange rates are downloaded on first use.
+- **Risk** needs the daily prices of the ticker too. Sharpe and Sortino use the short-term rate of its currency (US Treasury, SONIA, OECD); without one, the widget says why. See [Risk metrics](../api-reference/risk.md).
 
 ## Troubleshooting
 
@@ -4652,7 +4852,7 @@ flowchart TD
         TV[TradingView]
         Scraped[13 scraped websites]
         NewsSites[7 news sources]
-        Specialised[SEC EDGAR, JustETF, Wikipedia, FRED, ECB]
+        Specialised[SEC EDGAR, JustETF, Wikipedia, FRED, ECB, OECD, Bank of England]
     end
 
     Redis[(Redis: cache + Pub/Sub)]
@@ -4705,7 +4905,7 @@ Every route except `/health`, `/docs`, `/redoc`, `/openapi.json`, `/widgets.json
 |---|---|
 | `routers/` | HTTP adapters, one module per feature |
 | `use_cases/` | Application logic of fundamentals, specialised providers and realtime, behind ports |
-| `historical/`, `technical/`, `news/`, `valuation/`, `monitoring/`, `macro/` | Feature services |
+| `historical/`, `technical/`, `news/`, `valuation/`, `factors/`, `risk/`, `monitoring/`, `macro/` | Feature services |
 | `database/`, `cache/` | SQLAlchemy repositories, Redis |
 | `financials/providers/`, `news/providers/` | Providers, all built on `BaseFinancialProvider` |
 | `realtime/` | Realtime worker and WebSocket connection manager |
@@ -4860,8 +5060,10 @@ erDiagram
 | Table | Rule |
 |---|---|
 | `assets` | One row per ISIN: partial unique index `uq_assets_isin_not_null` (`WHERE isin IS NOT NULL`) |
-| `asset_listings` | Unique on `(asset_id, ticker, exchange, currency)` (`uq_asset_listing_identity`); `is_primary` marks the default listing |
+| `asset_listings` | Unique on `(asset_id, ticker, exchange, currency)` (`uq_asset_listing_identity`); `is_primary` marks the default listing, at most one per instrument (`uq_asset_listings_one_primary`, partial unique index) |
 | `asset_mappings` | Unique on `(asset_listing_id, provider_name)`. A mapping without listing applies to every listing of the instrument. `source` says where the identifier comes from: `csv_import`, `manual`, `isin_search`, `ticker_check`, `symbol_not_found`. The CIK of the SEC is a mapping of the instrument (provider `SEC`, no listing), and so is the LEI of its ESEF filings (provider `LEI`, source `isin_check`) |
+
+`assets.gic_sector`, `gic_group`, `gic_industry` and `gic_sub_industry` stay empty until a real GICS source exists: Yahoo publishes no GICS, and its sector and industry go to `assets.sector` and `assets.industry`. Earlier versions copied them into `gic_sector` and `gic_industry`; those values are not cleared.
 
 The Yahoo Finance mapping of a listing holds its **verified symbol** — found from the ISIN and checked against the listing's currency — or, with `source = 'manual'`, a symbol you set by hand.
 
@@ -4881,14 +5083,14 @@ The Yahoo Finance mapping of a listing holds its **verified symbol** — found f
 | Table | Description |
 |---|---|
 | `fundamentals_highlights` | Last snapshot of an instrument (valuation, profitability, dividend, short interest, solvency). `dividend_yield` is a ratio |
-| `financial_statements` | One row per statement type (income, balance, cash flow), fiscal period and frequency. A fiscal year is three rows; calculations put them together with `financials/fiscal_years.py`. `currency` is the currency of the statements given by Yahoo (`NULL` when unknown); the DCF is made in it |
+| `financial_statements` | One row per statement type (income, balance, cash flow), fiscal period and frequency. A fiscal year is three rows; calculations put them together with `financials/fiscal_years.py`. `currency` is the currency of the statements given by Yahoo (`NULL` when unknown); the DCF is made in it. The lines the ratios need were added by migration 030: `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable` (balance sheet) and `income_before_tax` (income statement); a bank or an insurer leaves the current lines `NULL`. A refresh writes only the lines that have a value: a figure Yahoo no longer gives stays, and a period without any value creates no row. `short_term_investments` is cleared when the cash comes from the line that already holds them, so that no ratio counts them twice |
 | `xbrl_facts` | Facts of the XBRL filings of the SEC, kept apart from Yahoo: one value per `(cik, taxonomy, concept, unit, period_end, duration_days)`. `duration_days` is 0 for a balance at a date. A restatement replaces the value, and `accession`, `form` and `filed` name the filing it comes from |
 | `sec_company_loads` | One row per company (CIK): name at the SEC, when its facts were last read, latest filing kept, number of facts |
 | `esef_filings` | The ESEF filings of the index of filings.xbrl.org, one row per `fxo_id`: LEI of the company, period the index gives (can be wrong), country, links, counts of errors, and what the last reading found: `read_status` (`read`, `refused` with its reason, `missing`), `report_end` (the true period, from the figures), counts of values, breakdowns left out and conflicts dropped |
 | `esef_facts` | The totals of the ESEF filings, kept apart from Yahoo: one value per `(lei, taxonomy, concept, unit, period_end, duration_days)`; `taxonomy` is `ifrs-full` or the prefix of an extension of the company. A restatement replaces the value; `fxo_id` names the filing, and the values go with it |
 | `esef_entity_loads` | One row per company (LEI): legal name, when its filings were last read, number of filings, latest period read, number of values |
 | `earnings_history`, `earnings_trend` | Actual vs estimated EPS; analyst estimates for `0q`, `+1q`, `0y`, `+1y` |
-| `analyst_ratings` | Consensus, target price, rating counts |
+| `analyst_ratings` | One row per instrument, rewritten by each enrichment: mean, median, low and high price targets, number of analysts, the votes of the current month and their consensus. A value the fetch does not give is `NULL` (unknown, not zero) |
 | `esg_scores` | E/S/G scores and 15 controversy flags |
 | `outstanding_shares_history` | Share count history |
 | `etf_details`, `etf_holdings` | Read for ETFs but not written by the application today |
@@ -4896,14 +5098,46 @@ The Yahoo Finance mapping of a listing holds its **verified symbol** — found f
 
 These tables are written by the deep enrichment from Yahoo Finance (`/fundamental/deep`, `import_assets.py --enrich-only`).
 
+### After the upgrade to migration 030
+
+Earlier versions wrote every line of a statement on each refresh, `NULL` included, and an empty period created a row with no figure. These rows can be deleted once, by hand (no migration does it): no reader gets anything from them, and the next enrichment creates the row again if Yahoo fills the period. Count them first, then delete them in a transaction and check that the count matches:
+
+```sql
+-- Rows of financial_statements whose every figure column is NULL.
+SELECT count(*)
+FROM financial_statements AS fs
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM jsonb_each(
+        to_jsonb(fs) - ARRAY['id', 'asset_id', 'statement_type', 'period_type',
+                             'period_end', 'fetched_at', 'currency']
+    ) AS figure(name, value)
+    WHERE figure.value <> 'null'::jsonb
+);
+
+BEGIN;
+DELETE FROM financial_statements AS fs
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM jsonb_each(
+        to_jsonb(fs) - ARRAY['id', 'asset_id', 'statement_type', 'period_type',
+                             'period_end', 'fetched_at', 'currency']
+    ) AS figure(name, value)
+    WHERE figure.value <> 'null'::jsonb
+);
+COMMIT;  -- or ROLLBACK if the count differs
+```
+
+Figures an earlier refresh already replaced by `NULL` cannot be rebuilt from Yahoo; they can only come back from a backup or from the SEC and ESEF filings (`xbrl_facts`, `esef_facts`). The new lines of the SEC filings need the companies read again: `scripts/load_sec.py --force` (`xbrl_facts` keeps only the concepts Fonrex maps). `scripts/statements_coverage.py` then reports, per source (Yahoo, SEC, ESEF), the share of the instruments whose latest fiscal year holds each line.
+
 ## News, macro and usage
 
 | Table | Description |
 |---|---|
 | `news_articles` | Unique on `url`; indexes for the feed and the statistics. Old articles are not purged automatically |
 | `macro_rates_cache` | Series read from FRED and the ECB (`source`), unique on `(series_id, observation_date)` |
-| `macro_observations` | Eurostat indicators, one value per `(source, indicator, geo, period)`; a period is dated by its first day and a revision replaces its value; `status` keeps the flag of Eurostat (`e` for an estimate) |
-| `macro_series_loads` | One row per series (indicator and country): when it was last read, first and last period, last update announced by Eurostat |
+| `macro_observations` | Eurostat indicators, the monthly 3-month rates and 10-year government bond yields of the OECD (source `oecd`, indicators `rate_3m` and `rate_10y`) and the monthly SONIA of the Bank of England (source `boe`, indicator `rate_on`, `geo` `GBR`): one value per `(source, indicator, geo, period)`; a period is dated by its first day and a revision replaces its value; `status` keeps the flag of the source (`e` for an estimate) |
+| `macro_series_loads` | One row per series (indicator and country): when it was last read, first and last period, last update announced by the source |
 | `yield_curve_points` | Daily yield curves of the US Treasury (nominal since 1990, real since 2003): one rate per `(source, curve, rate_date, tenor)`, as a ratio (a real yield may be negative); `tenor_months` sorts a curve; a maturity not published on a day has no row |
 | `yield_curve_loads` | One row per year of a curve: when it was last read, number of days, first and last day. A past year read after its end is not read again |
 | `cot_weeks` | Commitments of Traders of the CFTC (`legacy` since 1986, `tff` and `disaggregated` since June 2006): one line per `(report, market_code, report_date)`, the market being its CFTC contract market code (`13874A`), with the name of the market that week, its contract units and its open interest |
@@ -4975,6 +5209,10 @@ Alembic owns the schema, including the TimescaleDB hypertables, compression and 
 | 024 | `024_yield_curves.py` | `yield_curve_points` and `yield_curve_loads`: the daily yield curves of the US Treasury |
 | 025 | `025_cot_reports.py` | `cot_weeks`, `cot_positions` and `cot_loads`: the Commitments of Traders reports of the CFTC |
 | 026 | `026_esef_filings.py` | `esef_filings`, `esef_facts` and `esef_entity_loads`: the ESEF filings of European listed companies |
+| 027 | `027_esef_long_prefixes.py` | `esef_facts.taxonomy` and `unit` take 255 characters (40 before): the extension prefix of a company can be longer |
+| 028 | `028_esef_text_keys.py` | `esef_facts.taxonomy`, `concept` and `unit` become `text`: some companies use names longer than 255 characters |
+| 029 | `029_single_primary_listing.py` | Keeps one primary listing per instrument (an active one before an inactive one, then the oldest) and adds the partial unique index `uq_asset_listings_one_primary` on `asset_listings (asset_id) WHERE is_primary`. The downgrade drops the index and leaves the data alone |
+| 030 | `030_statements_missing_lines.py` | Five nullable columns on `financial_statements` for the ratios and scores: `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable`, `income_before_tax`. No row is rewritten; the downgrade drops the columns |
 
 ## How migrations run
 
@@ -4989,7 +5227,7 @@ Migration 014 first deletes the TimescaleDB jobs of the price tables (waiting fo
 alembic revision -m "describe_the_change"
 ```
 
-Rename the new file of `alembic/versions/` and set its identifiers after the last migration (`revision = "027"`, `down_revision = "026"`, file `027_describe_the_change.py`), then:
+Rename the new file of `alembic/versions/` and set its identifiers after the last migration (`revision = "031"`, `down_revision = "030"`, file `031_describe_the_change.py`), then:
 
 ```bash
 alembic upgrade head
@@ -5068,7 +5306,7 @@ description: "How Fonrex queries its providers in parallel, chooses the search t
 
 # Providers Architecture Overview
 
-Fonrex collects data from public sources through **providers**: 14 for fundamentals, 4 specialised ones, 7 for news, plus Yahoo Finance and TradingView for prices. All of them run inside your instance, from your IP address (or your proxy).
+Fonrex collects data from public sources through **providers**: 14 for fundamentals, 9 specialised ones (SEC EDGAR, JustETF, OpenFIGI, index constituents, US Treasury, OECD, Bank of England, CFTC, ESEF), 7 for news, plus Yahoo Finance and TradingView for prices. All of them run inside your instance, from your IP address (or your proxy).
 
 ## A `/fundamental` request
 
@@ -5096,7 +5334,7 @@ JSON document with a Sources section (cached 1 hour)
 The runner gives each provider the most reliable identifier it has, in this order:
 
 1. For Yahoo Finance, the **symbol verified for the listing** (from the ISIN, quoted in the listing's currency). A listing without one is not sent to Yahoo — its bare ticker may be another instrument.
-2. For Google Finance, the ticker built from the exchange of the listing (`EPA:AIR`); for Gurufocus, the ticker with its Yahoo suffix (`AIR.PA`).
+2. For Google Finance, the ticker built from the exchange of the listing (`EPA:AIR`); for Gurufocus, the ticker with its Yahoo suffix (`AIR.PA`). Investing and ZoneBourse receive the ticker with the ISIN, to choose the listing of the place named by the suffix.
 3. An active `provider_url` mapping, then an active `provider_ticker` mapping.
 4. The ISIN, for the providers that search by ISIN (ZoneBourse, Investing, WSJ, MarketWatch, Fortuneo, BourseDirect, Boursorama, Gurufocus, InvestirLesEchos).
 5. The requested ticker.
@@ -5152,9 +5390,9 @@ These names are the keys of the answer and the values accepted by the `provider`
 | `Fortuneo` | fortuneo.fr | ISIN | France |
 | `BourseDirect` | boursedirect.fr | ISIN | France |
 | `InvestirLesEchos` | investir.lesechos.fr | ISIN | France |
-| `GoogleFinance` | google.com/finance | Ticker with the exchange of the listing (`EPA:AIR`) | Global |
-| `Msn` | msn.com/money | Ticker | Global |
-| `MorningStar` | morningstar | Ticker | Global |
+| `GoogleFinance` | google.com/finance | Ticker with the exchange of the listing (`EPA:AIR`), or ISIN resolved by the search of the site | Global |
+| `Msn` | MSN Finance JSON services (Bing autosuggest and `QuoteSummary`) | Ticker | Global |
+| `MorningStar` | Morningstar JSON services (screener and `sal-service`) | ISIN, or ticker on the place of its suffix | Global |
 | `Investing` | investing.com | ISIN | Global |
 | `Barrons` | barrons.com | Ticker | US |
 | `wallStreetJournal` | wsj.com | ISIN | US |
@@ -5165,7 +5403,17 @@ An active mapping of the listing (`provider_url`, then `provider_ticker`) takes 
 
 In the rendered document, the Yahoo answer and the stored deep fundamentals come first; the scraped providers fill only the trailing P/E, the EPS and the dividend yield when those are missing (Google Finance, Barron's, MarketWatch, WSJ, Investing.com). Every provider answer remains available with `fmt=raw`.
 
-Optional tokens: `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN`.
+Optional settings, only needed if a website changes its public keys: `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN`, `MSN_FINANCE_API_KEY`, `MORNINGSTAR_SAL_API_KEY`, `MORNINGSTAR_SAL_REALTIME_TOKEN`; `ZONEBOURSE_USER_AGENT` and `INVESTING_USER_AGENT` replace the `User-Agent` of those two websites. See [Configuration](../getting-started/configuration.md#providers-and-outbound-requests).
+
+### What some providers read
+
+- **MorningStar** never reads the quote page of global.morningstar.com (filled by JavaScript, it answers a script with an AWS WAF challenge). The screener of Morningstar turns an ISIN, or a ticker sent without its Yahoo suffix, into the identifier of a share (`0P0000OQN8`): only a share whose ISIN is the one asked, or whose ticker is, on the place the suffix names (`AIR.PA` is Paris, never AAR Corp in New York). Three services are then read in parallel: the overview (price, market capitalisation, volumes, P/S, P/B, PE, dividend yields, star rating), the company profile (sector, industry, staff) and the trading information (beta, shares, short interest). Figures reserved to paying users are left out. The public keys of the site are built in; `MORNINGSTAR_SAL_API_KEY` and `MORNINGSTAR_SAL_REALTIME_TOKEN` replace them only if Morningstar changes them (HTTP 401/403).
+- **Gurufocus** reads the summary page of a share (`/stock/TSLA/summary`, `/stock/XPAR:AIR/summary`): GF Score (`/100`), Piotroski F-Score (`/9`), Beneish M-Score, Altman Z-Score, ROIC, PE, net and operating margins, debt to equity, EPS and revenue of the last twelve months. Each figure comes from the row whose label links to its term, never from the first number of the page; the scores and the ROIC are checked against ranges. When the GF Score badge is drawn in the browser, the score is read from the page state written by the server, from the share itself and never from a peer.
+- **MSN** never reads the quote page of msn.com (a JavaScript application whose HTML holds no fundamentals). The autosuggest of Bing turns the ticker into the MSN identifier of the listing, then the `QuoteSummary` service gives the quote (price, valuation, yield, ranges, market capitalisation) and the key metrics (EPS, payout, margins, returns, debt, latest revenue and net income). Its yield, payout ratio, net margin and returns are percentages, converted before validation. The public key of the service is built in; `MSN_FINANCE_API_KEY` replaces it if MSN answers HTTP 401.
+- **Barron's, MarketWatch and WSJ** search the instrument with the search service of their site, read its page, and when figures are missing from the page, ask the JSON quote service the site itself uses (Dylan). The public `entitlementToken` of these services is read from the pages or scripts of the site, and read again when the site refuses it (expired). MarketWatch only keeps an answer whose ISIN is exactly the one asked. Barron's and MarketWatch also give the analysts' rating, their number and the sentiment label; MarketWatch lists the competitors; WSJ lists insider transactions, used by `/fundamental` when the SEC has none (a non-US share).
+- **Google Finance** keeps a ticker written `SYMBOL:EXCHANGE` (`AIR:EPA`) as it is, reads every exchange code of Google, and resolves an ISIN through the search service of the site.
+- **ZoneBourse** reads the quote page found by its search (by ISIN first, otherwise by ticker matched against the symbol, country and currency of the row): name, ISIN, sector, last price and currency, analysts' consensus, number of analysts and target price, staff, MSCI ESG rating, market capitalisation, enterprise value, EV/revenue, float, revenue, net income and net debt. The PER, revenue, net income, net debt and EV/revenue are estimates of the current fiscal year. When the page is that of another listing (a currency that is not one of the place of the ticker suffix), the price, currency and target price are left out and the figures of the company kept.
+- **Investing** finds the equity page with the search service of the site (by ISIN first, choosing the listing of the place of the ticker suffix, otherwise by ticker; a bare ticker prefers a United States listing), and only ever reads an equity page of `www.investing.com` or `fr.investing.com`; a page showing another ISIN gives nothing. It reads the page in English (`www.investing.com`) or in French (`fr.investing.com`, decimal comma): price, change, currency, and the key figures (PE, EPS, dividend, market capitalisation, revenue, net income, EBITDA, P/B, ROA, ROE, gross margin, beta, 52-week range) plus the industry, sector and staff.
 
 ## Specialised providers
 
@@ -5176,6 +5424,8 @@ Optional tokens: `BARRONS_TOKEN`, `MARKETWATCH_TOKEN`, `WSJ_TOKEN`.
 | `IndexConstituents` | Wikipedia | `/index/{index_name}/constituents` |
 | `OpenFIGI` | openfigi.com | Loaded, not used by any route today |
 | `Treasury` | home.treasury.gov, daily par yield curves | `/macro/treasury/curve`, `/macro/treasury/series`, and the US risk-free rate of the DCF when FRED gives none |
+| `OECD` | sdmx.oecd.org, monthly 3-month interbank rates and 10-year government bond yields of every country (free, no key) | The risk-free rate of `/risk/{ticker}` outside the dollar and the pound, and the 10-year rate of the DCF for the currencies without another source |
+| `BankOfEngland` | Bank of England database, monthly mean of SONIA (free, no key) | The risk-free rate of the pound in `/risk/{ticker}` (the OECD stopped its 3-month rate of the United Kingdom in 2026) |
 | `CFTC` | cftc.gov, weekly Commitments of Traders reports (Legacy, TFF, Disaggregated) | `/cot/markets`, `/cot/positions`, `/cot/signals`, `/cot/extremes` |
 | `ESEF` | filings.xbrl.org (ESEF annual reports of European listed companies) and GLEIF (LEI of an ISIN) | `/esef/{ticker}/statements`, `/esef/{ticker}/check`, `/esef/{ticker}/filings` |
 
@@ -5200,7 +5450,7 @@ description: "The 7 news providers, their mappings and the deduplication of arti
 
 | Module | Source | Method | Language |
 |---|---|---|---|
-| `yfinance_news.py` | Yahoo Finance | `yfinance` (`ticker.news`), ticker as typed | `en` |
+| `yfinance_news.py` | Yahoo Finance | `yfinance` (`Ticker.get_news(count=limit)`, the format of yfinance 1.8), ticker as typed; an article without URL is skipped | `en` |
 | `google_finance_news.py` | Google Finance | Embedded JSON, HTML fallback | Deduced from the ticker suffix |
 | `zonebourse_news.py` | ZoneBourse | HTML | `fr` |
 | `boursorama_news.py` | Boursorama | HTML | `fr` |
@@ -5573,6 +5823,30 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 Keep `WEB_CONCURRENCY=1`: the realtime streams, the WebSocket clients and the daily canary live in the API process, and each extra worker would duplicate them.
 
+## External database
+
+To use a PostgreSQL server outside Compose (it needs the TimescaleDB extension), keep `docker-compose.yml` as it is and put the address in `docker-compose.override.yml`, which `docker compose` loads on its own:
+
+```yaml
+services:
+  db:
+    profiles: [local-db]          # db no longer starts
+  fonrex-api:
+    environment:
+      - DATABASE_URL=postgresql://fonrex:${POSTGRES_PASSWORD}@db.example.com:5432/fonrex
+    depends_on: !override
+      redis:
+        condition: service_healthy
+  fonrex-migrate:
+    environment:
+      - DATABASE_URL=postgresql://fonrex:${POSTGRES_PASSWORD}@db.example.com:5432/fonrex
+    depends_on: !reset []
+```
+
+At start-up the entrypoint waits for the host and port of `DATABASE_URL` (here `db.example.com:5432`; `db:5432` when the URL gives none). The `!override` and `!reset` tags need Docker Compose 2.24 or later.
+
+With `db` stopped, the backup command of the `db` service no longer applies: run `pg_dump` against the external server, for example `pg_dump -h db.example.com -U fonrex -d fonrex -Fc > fonrex.dump`.
+
 ## Reverse proxy (NGINX)
 
 ```nginx
@@ -5639,6 +5913,7 @@ Every setting is described in [Configuration](../getting-started/configuration.m
 
 - `docker-compose.yml` loads `.env` into the API container (`env_file`).
 - It then **overrides** the service addresses written for a local run: `DATABASE_URL` (built from `POSTGRES_PASSWORD`, host `db`), `REDIS_URL` (host `redis`) and `ASYNC_DATABASE_URL` (emptied, so it is derived from `DATABASE_URL`). It also sets `WEB_CONCURRENCY` and clears `HTTP_PROXY` / `HTTPS_PROXY`.
+- To reach a PostgreSQL server outside Compose, override `DATABASE_URL` in `docker-compose.override.yml` (see [External database](docker.md#external-database)); the entrypoint waits for the host and port of that URL.
 - `.env` is never copied into the image.
 - One `KEY=value` per line; a comment after an empty value is read as the value.
 
@@ -5665,7 +5940,7 @@ Every variable of `.env.example` is read by the code (`tests/test_env_settings.p
 
 | Variable | Default | When |
 |---|---|---|
-| `FRED_API_KEY` | *(empty)* | US risk-free rate of the DCF from FRED; without it, the 10-year rate of the Treasury yield curve is used (no key), as is the euro rate of the ECB |
+| `FRED_API_KEY` | *(empty)* | US risk-free rate of the DCF from FRED; without it, the 10-year rate of the Treasury yield curve is used (no key). The ECB, the OECD and the Bank of England need no key either |
 | `FONREX_PROXY_URL`, `FONREX_PROXY_PROVIDERS` | *(empty)* | Websites refusing your server's IP |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | Fewer simultaneous requests per website |
 | `OPENBB_ALLOWED_ORIGIN` | `https://pro.openbb.co` | Another OpenBB origin (CORS) |
@@ -5793,7 +6068,7 @@ description: "Run Fonrex from source with locked dependencies, a local database 
 
 ## Prerequisites
 
-- Python 3.12
+- Python 3.12 or 3.13
 - Docker and Docker Compose (database and Redis)
 - Git, and `make`
 
@@ -5802,8 +6077,8 @@ description: "Run Fonrex from source with locked dependencies, a local database 
 ```bash
 git clone https://github.com/fonrex/fonrex.git
 cd fonrex
-python3.12 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
+python3.12 -m venv .venv
+source .venv/bin/activate         # Windows: .venv\Scripts\activate
 ```
 
 ## 2. Install the locked dependencies
@@ -5841,8 +6116,11 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ## 5. Run the quality gate
 
 ```bash
-make ci
+make fast                         # quick loop while you work
+make ci                           # full gate, what the CI runs
 ```
+
+The `make` targets use `.venv` (or `venv`) when it exists, without activating it.
 
 See [Testing](testing.md). Before opening a pull request, read [Architecture rules](architecture-rules.md): each rule is held by a test. Pull request titles follow Conventional Commits (`feat`, `fix`, `docs`, `chore`, `refactor`, `perf`, `test`), subject in lower case.
 
@@ -5862,20 +6140,24 @@ description: "The quality gate, the database tests and how to test providers wit
 ## The quality gate
 
 ```bash
-make ci
+make fast    # quick loop: lint, typing, migrations and the guard tests
+make ci      # full gate
 ```
+
+`make fast` runs the steps below except the full test suite and the database tests, plus the guard tests that hold the [architecture rules](architecture-rules.md). Use it while you work; a change is finished when `make ci` passes.
 
 `make ci` is what GitHub Actions runs on every pull request and push to `main`:
 
 | Step | Command | Blocks |
 |---|---|---|
 | Lint | `make lint` (Ruff) | Strict Ruff violations |
-| Annotations | `make typecheck` | Untyped boundaries of the listed modules |
+| Types | `make typecheck` | Untyped boundaries of the listed modules (Ruff), then type errors in them (mypy, strict mode) |
 | Syntax | `make syntax` | Python files that do not compile |
 | Migrations | `make migration-check` | More than one Alembic head |
 | Tests and coverage | `make test-cov` | Failing tests, warnings (`PYTHONWARNINGS=error`), global coverage under 70 %, a module under its own floor |
+| Database tests | `make test-db-auto` | Runs the TimescaleDB tests when Docker is running (or `FONREX_TEST_DATABASE_URL` is set); warns loudly when they could not run |
 
-Coverage floors are listed per module in `scripts/check_coverage_distribution.py`, including every data provider; a provider without a floor fails the gate. Floors only go up.
+Coverage floors are listed per module in `scripts/check_coverage_distribution.py`, including every data provider; a provider without a floor fails the gate. Floors only go up: `tests/test_guard_ratchets.py` compares them, and every allowlist and quality setting, with `main`. The CI also runs `make clean` last, so that the target keeps working with GNU `find`.
 
 ## Running tests
 
@@ -5901,7 +6183,7 @@ Or against any TimescaleDB server — each run creates and drops its own databas
 FONREX_TEST_DATABASE_URL=postgresql://user:password@127.0.0.1:5432/postgres make ci
 ```
 
-The CI runs them on a `timescaledb` service of the same image as `docker-compose.yml`.
+`make ci` runs them by itself when Docker is running. The CI runs them on a `timescaledb` service of the same image as `docker-compose.yml`. The container of `make test-db` is removed however the run ends.
 
 ## Writing tests
 
@@ -5926,7 +6208,7 @@ description: "The contribution rules of AGENTS.md and the test that holds each o
 
 # Architecture Rules & Guidelines
 
-`AGENTS.md`, at the root of the repository, is the contract for every contribution, human or automated. Each rule is held by a test: breaking one fails `make ci`.
+`AGENTS.md`, at the root of the repository, is the contract for every contribution, human or automated (`CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it). Each rule is held by a test: breaking one fails `make ci`, and most of them already fail `make fast`. A failing guard is fixed in the change, never by loosening the guard.
 
 | # | Rule | Held by |
 |---|---|---|
@@ -5935,7 +6217,7 @@ description: "The contribution rules of AGENTS.md and the test that holds each o
 | 3 | **Documents tell the truth.** Figures of `README.md` match the code; the tables of `ARCHITECTURE.md` list every route, migration and module | `tests/test_docs_consistency.py` |
 | 4 | **Providers load, or the failure is visible** (`PROVIDER_SPECS`, `/health`) | `tests/test_docs_consistency.py` |
 | 5 | **Units are declared** in `monitoring/units.py` | `tests/test_provider_units.py` |
-| 6 | **Coverage floors only go up**, one per provider | `tests/test_coverage_gate.py` |
+| 6 | **Coverage floors only go up**, one per provider | `tests/test_coverage_gate.py`, `tests/test_guard_ratchets.py` |
 | 7 | **Secure by default.** Every route needs a key unless declared public; a route that changes something is never a `GET` | `tests/test_auth_defaults.py` |
 | 8 | **The Docker image is self-contained**; `.env` never goes into it | `tests/test_docker_image.py` |
 | 9 | **The usage log never delays a response**; no IP stored unless asked | `tests/test_usage_recorder.py` |
@@ -5949,6 +6231,11 @@ description: "The contribution rules of AGENTS.md and the test that holds each o
 | 17 | **The CI tests on the database of an installation** (same TimescaleDB image) | `tests/test_ci_workflow.py` |
 | 18 | **Statements are read by fiscal year** (`financials/fiscal_years.py`) | `tests/test_fiscal_years.py` |
 | 19 | **A cache key holds every parameter that changes the answer** | `tests/test_cache_keys.py` |
+| 20 | **Guards never loosen.** Allowlists, line budgets, coverage floors, Ruff and mypy settings are compared with `main`: they may only get stricter | `tests/test_guard_ratchets.py` |
+| 21 | **Layers catch what they expect, and depend on ports.** No bare `except:`; adapters catch typed exceptions; `technical/` and `monitoring/` import no framework or database layer | `tests/test_exception_boundaries.py` |
+| 22 | **One thread boundary.** Synchronous code called from async code goes through `concurrency.run_sync` | `tests/test_async_boundary.py` |
+| 23 | **Deprecated calls do not come back** (`datetime.utcnow()`, `query(Model).get(id)`) | `tests/test_warning_hygiene.py` |
+| 24 | **Alembic is the only schema authority.** The application never creates or patches tables; the API accepts only a database at the current head | `tests/test_alembic_authority.py` |
 
 ## Layering
 
@@ -6031,6 +6318,49 @@ description: "Project history, feature additions, schema migrations, and version
 - Kept in `esef_filings`, `esef_facts` and `esef_entity_loads` (migration 026); new setting `ESEF_REFRESH_HOURS`; `scripts/load_esef.py` reads the filings of every share of the catalogue. The IFRS mapping now knows `RevenueFromContractsWithCustomers`, and the `ProfitLoss` and `Equity` of a group without minority interests.
 - One **OpenBB widget** (29 in all): *Fonrex ESEF Check*, the check as a table, gaps first.
 - filings.xbrl.org states that its index is not complete: no filing of a German company is found.
+- Migrations 027 and 028 widen `esef_facts.taxonomy`, `concept` and `unit` (to `text`): a company names the concepts and units of its extension as it wishes, and some names exceed 255 characters.
+
+### Scraped providers
+- **MorningStar** no longer reads the quote page (an AWS WAF challenge for a script): the screener of Morningstar turns the ISIN, or the ticker without its suffix on the place the suffix names, into the identifier of the listing, then three JSON services give the overview, the company profile and the trading information. A share without mapping is found again. New optional settings `MORNINGSTAR_SAL_API_KEY` and `MORNINGSTAR_SAL_REALTIME_TOKEN`, only if Morningstar changes its public keys. It returns a `FinancialMetrics` like the other providers.
+- **Gurufocus** reads the summary page of a share (`/stock/TSLA/summary`): GF Score, Piotroski F-Score, Beneish M-Score, Altman Z-Score, ROIC, PE, margins, debt to equity, EPS and revenue, each taken from its labelled row and checked against a range. Its search passes Cloudflare, the exchange of the suffix is kept, and the GF Score is read from the server-rendered page state when its badge is drawn in the browser.
+- **ZoneBourse** reads the analysts' consensus and target price (thousands kept), the MSCI ESG rating, the staff, and the valuation and financial tables (current fiscal year estimates).
+- **Investing** reads the French site (`fr.investing.com`) as well as the English one, and the key figures written as `<dt>`/`<dd>` pairs, whatever separates them.
+- **MSN** reads the `QuoteSummary` JSON service of MSN Finance (the quote page holds no fundamentals): quote, valuation, yield, margins, returns, debt, revenue and net income. New optional setting `MSN_FINANCE_API_KEY`.
+- **Barron's, MarketWatch and WSJ** fall back on the JSON quote service of their site (Dylan) when figures are missing from the page; a refused `entitlementToken` is replaced by one read again from the site. Barron's and MarketWatch give the analysts' rating, their number and a sentiment label (`AnalystCount` and `Sentiment` in `AnalystRatings` of `/fundamental`); MarketWatch lists the competitors (new `Competitors` section) and keeps only an answer about the ISIN asked; WSJ insider transactions fill `InsiderTransactions` when the SEC has none.
+- **Google Finance** keeps `SYMBOL:EXCHANGE` tickers and resolves an ISIN through the search of the site. **Investing** and **ZoneBourse** find the page with the search service of their site, choose the listing of the place of the ticker suffix, and read only their own pages; new optional settings `INVESTING_USER_AGENT` and `ZONEBOURSE_USER_AGENT`.
+- `/fundamental` fills the ISIN, country and CIK of `General` from SEC EDGAR, then the providers, and gives `IPODate` as a UTC date.
+- **Yahoo news** works again with yfinance 1.8.0 (Yahoo retired the endpoint of 1.7): every article was dropped before.
+
+### Asset import
+- **Importing a file again no longer duplicates listings.** The enrichment fills the blank exchange of an imported listing; a row without exchange now matches the listing of the same instrument, ticker and currency on any exchange. `scripts/clean_listing_duplicates.py` (`--dry-run`, `--isin`) removes the duplicates older imports created. See [Import assets](../guides/import-assets.md#removing-listing-duplicates).
+- **One primary listing per instrument.** The importer takes into account the listings stored by an earlier batch or import. Migration 029 unmarks the extra primary listings (an active one is kept before an inactive one, then the oldest) and adds the partial unique index `uq_asset_listings_one_primary`.
+- **`scripts/clean_listing_duplicates.py --move-prices`** hands the prices of a duplicate to the kept listing once the two series agree, then deletes it. See [Import assets](../guides/import-assets.md#moving-the-prices-of-a-duplicate).
+
+### Operations and documentation
+- **External PostgreSQL**: the entrypoint waits for the host and port of `DATABASE_URL` instead of always `db:5432`. See [Docker deployment](../deployment/docker.md#external-database).
+- **Swagger UI** (`/docs`) has an *Authorize* button: the OpenAPI document declares the `X-API-KEY` and Bearer schemes, the public paths need none. Enforcement is unchanged.
+- **Earnings history** is stored again: the enrichment read no row of what yfinance returns and `earnings_history` stayed empty. `period_end` and `surprise` are now filled.
+- **`fmt=eodhd`** is described as a layout compatible with the EODHD fundamentals format: Fonrex is not affiliated with EODHD and never calls it.
+
+### Risk metrics
+- **`GET /risk/{ticker}`**: volatility, maximum drawdown with its dates, historical and Gaussian VaR and CVaR, Calmar, Sharpe and Sortino of a listing, over its last 1 to 10 years of stored daily closes. See [Risk metrics](../api-reference/risk.md).
+- **The risk-free rate of the currency of the listing**, day by day: the 3-month Treasury rate for USD, the monthly SONIA of the Bank of England for GBP, the 3-month rate of the OECD for 24 other currencies. Without one, Sharpe and Sortino are left out and the answer says why: no fixed rate is used.
+- New providers **OECD** and **Bank of England** (23 providers); rates kept in `macro_observations`; new settings `OECD_REFRESH_HOURS`, `OECD_RETRY_MINUTES`, `BOE_REFRESH_HOURS`, `BOE_RETRY_MINUTES`; `scripts/load_short_rates.py`.
+- One **OpenBB widget** (30 in all): *Fonrex Risk*, in the *Factors* tab of the EU Markets app. One **Google Sheets** formula: `=FONREX_RISK(ticker, metric, years)`.
+
+### The 10-year rate of every currency in the DCF
+- **The DCF discounts each valuation with the 10-year rate of its currency**: the ECB for the euro, FRED or the Treasury for the dollar, then the monthly 10-year yield of the OECD for those and the other currencies it covers (Germany for the euro). New `risk_free_rate_source` values `oecd_live`, `oecd_cached`, `oecd_stale`.
+- `DCF_RISK_FREE_RATE` is used only without any source, with a warning saying why; such a valuation is not cached when its currency has a source.
+
+### Financial statements and enrichment
+- **Five new lines** in `financial_statements` (migration 030): `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable`, `income_before_tax`, filled by the enrichment from Yahoo; the SEC and ESEF filings map the same lines. `scripts/load_sec.py` (new) reads the SEC filings of the catalogue — `--force` once after the upgrade; `scripts/statements_coverage.py` reports which lines each source fills.
+- **A refresh no longer erases stored figures**: only the lines Yahoo gives are written, and an empty period creates no row. A one-off SQL step deletes the empty rows older versions created: see [Data model](../architecture/data-model.md#after-the-upgrade-to-migration-030).
+- **Analyst ratings** store the mean and median targets (the share price was stored as the mean), the number of analysts and the votes of the current month; an unknown value is `NULL`, not 0.
+- **The enrichment stores the profile** of the instrument (sector, industry, summary, website), also with `import_assets.py --enrich-only`. Yahoo's sector and industry are no longer copied into the `gic_*` columns. Yahoo's info is read once per enrichment.
+
+### Development
+- `make fast`: lint, typing (mypy in strict mode on the typed boundaries), migrations and the guard tests. `make ci` runs the TimescaleDB tests by itself when Docker is running. `make clean` works with GNU `find`.
+- Five new rules in `AGENTS.md` (20 to 24): guards never loosen, layers catch what they expect, one thread boundary, no deprecated calls, Alembic is the only schema authority. See [Architecture rules](architecture-rules.md).
 
 ## October 2026 — Secure defaults, per-listing prices, verified provider data
 

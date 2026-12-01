@@ -46,11 +46,11 @@ curl -s -X POST -H "X-API-KEY: $KEY" -H "Content-Type: application/json" \
   http://localhost:5000/dcf/AIR.PA
 ```
 
-`GET /dcf` calcule le modèle FCF ; `/compare` et un `POST` qui demande plusieurs modèles pondèrent FCF, EPS et DDM 50/30/20. WACC issu du CAPM avec le taux à 10 ans de la devise des états financiers (FRED pour l'USD, la BCE pour l'EUR). `wacc_params.cost_of_equity_model` (`ff3`, `ff5`, `carhart`) remplace le CAPM par un coût des fonds propres tiré des [facteurs Fama/French](../api-reference/factors.md). Voir [Valorisation et DCF](../api-reference/valuation-dcf.md).
+`GET /dcf` calcule le modèle FCF ; `/compare` et un `POST` qui demande plusieurs modèles pondèrent FCF, EPS et DDM 50/30/20. WACC issu du CAPM avec le taux à 10 ans de la devise des états financiers (FRED ou le Trésor pour l'USD, la BCE pour l'EUR, l'OCDE pour les autres devises qu'elle couvre). `wacc_params.cost_of_equity_model` (`ff3`, `ff5`, `carhart`) remplace le CAPM par un coût des fonds propres tiré des [facteurs Fama/French](../api-reference/factors.md). Voir [Valorisation et DCF](../api-reference/valuation-dcf.md).
 
 ## 4. Google Sheets
 
-Le modèle rafraîchit les données fondamentales, le DCF et les indicateurs d'une liste de suivi, et propose `=FONREX_PE()`, `=FONREX_DIVIDEND_YIELD()`, `=FONREX_INTRINSIC_VALUE()` et `=FONREX_RSI()`. Les serveurs de Google joignent votre instance via un tunnel. Voir le [guide Google Sheets](../guides/google-sheets-connector.md).
+Le modèle rafraîchit les données fondamentales, le DCF et les indicateurs d'une liste de suivi, et propose `=FONREX_PE()`, `=FONREX_DIVIDEND_YIELD()`, `=FONREX_INTRINSIC_VALUE()`, `=FONREX_RSI()` et `=FONREX_RISK()`. Les serveurs de Google joignent votre instance via un tunnel. Voir le [guide Google Sheets](../guides/google-sheets-connector.md).
 
 ## 5. OpenBB Workspace
 

@@ -41,11 +41,11 @@ SEC 按公司归档数据，使用 **CIK**（Central Index Key）。Fonrex 从�
 
 | 报表 | 数字 |
 |---|---|
-| 利润表 | `revenue`、`gross_profit`、`operating_income`、`net_income`、`eps_basic`、`eps_diluted`、`shares_basic`、`shares_diluted`、`rd_expense`、`sga_expense`、`interest_expense`、`tax_provision` |
-| 资产负债表 | `total_assets`、`total_liabilities`、`total_equity`、`cash_and_equivalents`、`short_term_investments`、`accounts_receivable`、`inventory`、`goodwill`、`intangible_assets`、`long_term_debt`、`retained_earnings` |
+| 利润表 | `revenue`、`gross_profit`、`operating_income`、`net_income`、`eps_basic`、`eps_diluted`、`shares_basic`、`shares_diluted`、`rd_expense`、`sga_expense`、`interest_expense`、`tax_provision`、`income_before_tax` |
+| 资产负债表 | `total_assets`、`total_liabilities`、`total_equity`、`cash_and_equivalents`、`short_term_investments`、`accounts_receivable`、`inventory`、`goodwill`、`intangible_assets`、`long_term_debt`、`retained_earnings`、`total_current_assets`、`total_current_liabilities`、`ppe_net`、`accounts_payable` |
 | 现金流量表 | `operating_cashflow`、`investing_cashflow`、`financing_cashflow`、`capex`、`dividends_paid`、`stock_repurchases`、`depreciation_amortization` |
 
-这些名称就是 `financial_statements` 的列名，因此 SEC 的数字和 Yahoo 的同一数字名称相同。
+这些名称就是 `financial_statements` 的列名，因此 SEC 的数字和 Yahoo 的同一数字名称相同。只读取已公布的事实：公司未标记的数字不会出现，银行或保险公司（未分类的资产负债表）没有流动资产和流动负债。
 
 ## 新鲜度
 
@@ -56,6 +56,17 @@ SEC 按公司归档数据，使用 **CIK**（Central Index Key）。Fonrex 从�
 - SEC 无响应时，返回已保存的数字，`load.status` = `failed` 并附带原因。
 
 每个答案都在 `load` 中说明做了什么：`fetched`（本次读取）、`fresh`（最近读取过）或 `failed`，以及 `last_filed`（保存的最新申报）和 `facts`（保存的事实数量）。
+
+一次性读取目录中每只股票的申报文件：
+
+```bash
+docker compose exec fonrex-api python scripts/load_sec.py
+docker compose exec fonrex-api python scripts/load_sec.py --ticker AAPL JPM
+docker compose exec fonrex-api python scripts/load_sec.py --force          # 重新读取每家公司
+docker compose exec fonrex-api python scripts/load_sec.py --recheck-cik    # 重新查找 CIK
+```
+
+只存储 Fonrex 映射的概念。当某个版本映射了新概念（迁移 030 的科目）时，请用 `--force` 重新读取各公司。基金会被排除；有股票无法读取时，退出码为 1。
 
 SEC 要求每个自动化客户端提供联系地址。请将 **`SEC_EDGAR_EMAIL`** 设置为您自己的地址：只要它仍是示例地址，API 启动时就会记录一条警告。
 

@@ -11,7 +11,7 @@ description: "The 7 news providers, their mappings and the deduplication of arti
 
 | Module | Source | Method | Language |
 |---|---|---|---|
-| `yfinance_news.py` | Yahoo Finance | `yfinance` (`ticker.news`), ticker as typed | `en` |
+| `yfinance_news.py` | Yahoo Finance | `yfinance` (`Ticker.get_news(count=limit)`, the format of yfinance 1.8), ticker as typed; an article without URL is skipped | `en` |
 | `google_finance_news.py` | Google Finance | Embedded JSON, HTML fallback | Deduced from the ticker suffix |
 | `zonebourse_news.py` | ZoneBourse | HTML | `fr` |
 | `boursorama_news.py` | Boursorama | HTML | `fr` |

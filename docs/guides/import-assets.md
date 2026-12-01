@@ -69,7 +69,7 @@ A simple file name is looked up in `data/isin_data/`, then in the application fo
 
 ## Enrichment from Yahoo Finance
 
-The deep enrichment (highlights, financial statements, earnings, analyst ratings) is a separate step:
+The deep enrichment (profile, highlights, financial statements, earnings, analyst ratings) is a separate step:
 
 ```bash
 # One instrument
@@ -79,7 +79,7 @@ docker compose exec fonrex-api python import_assets.py --enrich-only --isin US03
 docker compose exec fonrex-api python import_assets.py --enrich-only --file data/etf.csv --limit 100
 ```
 
-`--enrich-only` needs `--isin` or `--file`. Yahoo is asked with the symbol verified for the primary listing; an instrument without a verified symbol is skipped and the log says why. `GET /fundamental/deep?ticker=...&refresh=true` does the same for one instrument through the API.
+`--enrich-only` needs `--isin` or `--file`. Yahoo is asked with the symbol verified for the primary listing; an instrument without a verified symbol is skipped and the log says why. The profile step fills the blank fields of the instrument (sector, industry, summary, website…) and the blank exchange and currency of the listing the symbol was verified for; existing values are kept. `GET /fundamental/deep?ticker=...&refresh=true` does the same for one instrument through the API.
 
 `make db-seed` imports the default catalogue and enriches it (`scripts/seed_database.py --enrich`).
 
@@ -104,17 +104,23 @@ docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --isin
 ```
 
 - A duplicate without prices is deleted, with its mappings.
-- A duplicate that holds prices is reported and kept. Prices are checked again right before each delete, so the script can run while the scheduler ingests.
+- Without `--move-prices`, a duplicate that holds prices is reported and kept. Prices are checked again right before each delete, so the script can run while the scheduler ingests.
 - When the deleted duplicate was the primary listing, the kept listing becomes primary.
 
-For a duplicate that holds prices, the report says whether the kept listing has prices too. If it has none, move the bars to it; otherwise the bars of the duplicate are a second copy of the same series and can be deleted. Then run the script again:
+### Moving the prices of a duplicate
 
-```sql
--- the kept listing has no prices
-UPDATE prices_eod SET asset_listing_id = <kept_id> WHERE asset_listing_id = <duplicate_id>;
--- the kept listing has its own prices
-DELETE FROM prices_eod WHERE asset_listing_id = <duplicate_id>;
+A duplicate usually holds prices because an older import made it a primary listing too: they are the prices of the same instrument and currency as the kept listing. `--move-prices` hands them to the kept listing, then deletes the duplicate. Pause the scheduler while it runs, and rehearse first: the report gives the bars moved and dropped per listing.
+
+```bash
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --move-prices --dry-run
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --move-prices
 ```
+
+- Each series (resolution) of the duplicate is checked on its own. When the kept listing holds bars at that resolution, the two series must agree on the sessions they share (close within 1 %; a close missing on one side only is a difference), and at least five sessions must be compared — for a duplicate series of five bars or fewer, as many as the shorter series holds.
+- When the kept listing holds no bars at that resolution, nothing can be compared: the series moves only if the kept listing ends up with a trusted Yahoo symbol (its own, or the one handed over by the duplicate), so that the next ingestion fetches it again in full.
+- All or nothing: if one series fails, nothing moves and the duplicate is reported with the comparison of each resolution. It may hold the prices of another instrument: check it by hand.
+- Otherwise the bars the kept listing lacks are moved; on a shared session the kept bar stays, and only the fields it lacks (volume, adjusted close…) are taken from the duplicate. A series that receives bars is fetched again in full at its next ingestion, on one adjustment basis. The weekly and monthly aggregates are refreshed on the range of the moved bars.
+- A trusted Yahoo symbol of the duplicate (verified, or set by hand) goes to the kept listing when that one has none; its other mappings are deleted with it.
 
 ## Next step
 

@@ -76,6 +76,8 @@ erDiagram
 | `asset_listings` | Unique on `(asset_id, ticker, exchange, currency)` (`uq_asset_listing_identity`); `is_primary` marks the default listing, at most one per instrument (`uq_asset_listings_one_primary`, partial unique index) |
 | `asset_mappings` | Unique on `(asset_listing_id, provider_name)`. A mapping without listing applies to every listing of the instrument. `source` says where the identifier comes from: `csv_import`, `manual`, `isin_search`, `ticker_check`, `symbol_not_found`. The CIK of the SEC is a mapping of the instrument (provider `SEC`, no listing), and so is the LEI of its ESEF filings (provider `LEI`, source `isin_check`) |
 
+`assets.gic_sector`, `gic_group`, `gic_industry` and `gic_sub_industry` stay empty until a real GICS source exists: Yahoo publishes no GICS, and its sector and industry go to `assets.sector` and `assets.industry`. Earlier versions copied them into `gic_sector` and `gic_industry`; those values are not cleared.
+
 The Yahoo Finance mapping of a listing holds its **verified symbol** — found from the ISIN and checked against the listing's currency — or, with `source = 'manual'`, a symbol you set by hand.
 
 ## Prices
@@ -94,14 +96,14 @@ The Yahoo Finance mapping of a listing holds its **verified symbol** — found f
 | Table | Description |
 |---|---|
 | `fundamentals_highlights` | Last snapshot of an instrument (valuation, profitability, dividend, short interest, solvency). `dividend_yield` is a ratio |
-| `financial_statements` | One row per statement type (income, balance, cash flow), fiscal period and frequency. A fiscal year is three rows; calculations put them together with `financials/fiscal_years.py`. `currency` is the currency of the statements given by Yahoo (`NULL` when unknown); the DCF is made in it |
+| `financial_statements` | One row per statement type (income, balance, cash flow), fiscal period and frequency. A fiscal year is three rows; calculations put them together with `financials/fiscal_years.py`. `currency` is the currency of the statements given by Yahoo (`NULL` when unknown); the DCF is made in it. The lines the ratios need were added by migration 030: `total_current_assets`, `total_current_liabilities`, `ppe_net`, `accounts_payable` (balance sheet) and `income_before_tax` (income statement); a bank or an insurer leaves the current lines `NULL`. A refresh writes only the lines that have a value: a figure Yahoo no longer gives stays, and a period without any value creates no row. `short_term_investments` is cleared when the cash comes from the line that already holds them, so that no ratio counts them twice |
 | `xbrl_facts` | Facts of the XBRL filings of the SEC, kept apart from Yahoo: one value per `(cik, taxonomy, concept, unit, period_end, duration_days)`. `duration_days` is 0 for a balance at a date. A restatement replaces the value, and `accession`, `form` and `filed` name the filing it comes from |
 | `sec_company_loads` | One row per company (CIK): name at the SEC, when its facts were last read, latest filing kept, number of facts |
 | `esef_filings` | The ESEF filings of the index of filings.xbrl.org, one row per `fxo_id`: LEI of the company, period the index gives (can be wrong), country, links, counts of errors, and what the last reading found: `read_status` (`read`, `refused` with its reason, `missing`), `report_end` (the true period, from the figures), counts of values, breakdowns left out and conflicts dropped |
 | `esef_facts` | The totals of the ESEF filings, kept apart from Yahoo: one value per `(lei, taxonomy, concept, unit, period_end, duration_days)`; `taxonomy` is `ifrs-full` or the prefix of an extension of the company. A restatement replaces the value; `fxo_id` names the filing, and the values go with it |
 | `esef_entity_loads` | One row per company (LEI): legal name, when its filings were last read, number of filings, latest period read, number of values |
 | `earnings_history`, `earnings_trend` | Actual vs estimated EPS; analyst estimates for `0q`, `+1q`, `0y`, `+1y` |
-| `analyst_ratings` | Consensus, target price, rating counts |
+| `analyst_ratings` | One row per instrument, rewritten by each enrichment: mean, median, low and high price targets, number of analysts, the votes of the current month and their consensus. A value the fetch does not give is `NULL` (unknown, not zero) |
 | `esg_scores` | E/S/G scores and 15 controversy flags |
 | `outstanding_shares_history` | Share count history |
 | `etf_details`, `etf_holdings` | Read for ETFs but not written by the application today |
@@ -109,14 +111,46 @@ The Yahoo Finance mapping of a listing holds its **verified symbol** — found f
 
 These tables are written by the deep enrichment from Yahoo Finance (`/fundamental/deep`, `import_assets.py --enrich-only`).
 
+### After the upgrade to migration 030
+
+Earlier versions wrote every line of a statement on each refresh, `NULL` included, and an empty period created a row with no figure. These rows can be deleted once, by hand (no migration does it): no reader gets anything from them, and the next enrichment creates the row again if Yahoo fills the period. Count them first, then delete them in a transaction and check that the count matches:
+
+```sql
+-- Rows of financial_statements whose every figure column is NULL.
+SELECT count(*)
+FROM financial_statements AS fs
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM jsonb_each(
+        to_jsonb(fs) - ARRAY['id', 'asset_id', 'statement_type', 'period_type',
+                             'period_end', 'fetched_at', 'currency']
+    ) AS figure(name, value)
+    WHERE figure.value <> 'null'::jsonb
+);
+
+BEGIN;
+DELETE FROM financial_statements AS fs
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM jsonb_each(
+        to_jsonb(fs) - ARRAY['id', 'asset_id', 'statement_type', 'period_type',
+                             'period_end', 'fetched_at', 'currency']
+    ) AS figure(name, value)
+    WHERE figure.value <> 'null'::jsonb
+);
+COMMIT;  -- or ROLLBACK if the count differs
+```
+
+Figures an earlier refresh already replaced by `NULL` cannot be rebuilt from Yahoo; they can only come back from a backup or from the SEC and ESEF filings (`xbrl_facts`, `esef_facts`). The new lines of the SEC filings need the companies read again: `scripts/load_sec.py --force` (`xbrl_facts` keeps only the concepts Fonrex maps). `scripts/statements_coverage.py` then reports, per source (Yahoo, SEC, ESEF), the share of the instruments whose latest fiscal year holds each line.
+
 ## News, macro and usage
 
 | Table | Description |
 |---|---|
 | `news_articles` | Unique on `url`; indexes for the feed and the statistics. Old articles are not purged automatically |
 | `macro_rates_cache` | Series read from FRED and the ECB (`source`), unique on `(series_id, observation_date)` |
-| `macro_observations` | Eurostat indicators, one value per `(source, indicator, geo, period)`; a period is dated by its first day and a revision replaces its value; `status` keeps the flag of Eurostat (`e` for an estimate) |
-| `macro_series_loads` | One row per series (indicator and country): when it was last read, first and last period, last update announced by Eurostat |
+| `macro_observations` | Eurostat indicators, the monthly 3-month rates and 10-year government bond yields of the OECD (source `oecd`, indicators `rate_3m` and `rate_10y`) and the monthly SONIA of the Bank of England (source `boe`, indicator `rate_on`, `geo` `GBR`): one value per `(source, indicator, geo, period)`; a period is dated by its first day and a revision replaces its value; `status` keeps the flag of the source (`e` for an estimate) |
+| `macro_series_loads` | One row per series (indicator and country): when it was last read, first and last period, last update announced by the source |
 | `yield_curve_points` | Daily yield curves of the US Treasury (nominal since 1990, real since 2003): one rate per `(source, curve, rate_date, tenor)`, as a ratio (a real yield may be negative); `tenor_months` sorts a curve; a maturity not published on a day has no row |
 | `yield_curve_loads` | One row per year of a curve: when it was last read, number of days, first and last day. A past year read after its end is not read again |
 | `cot_weeks` | Commitments of Traders of the CFTC (`legacy` since 1986, `tff` and `disaggregated` since June 2006): one line per `(report, market_code, report_date)`, the market being its CFTC contract market code (`13874A`), with the name of the market that week, its contract units and its open interest |

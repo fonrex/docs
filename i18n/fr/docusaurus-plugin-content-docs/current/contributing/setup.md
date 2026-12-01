@@ -9,7 +9,7 @@ description: "Exécuter Fonrex depuis les sources avec des dépendances verrouil
 
 ## Prérequis
 
-- Python 3.12
+- Python 3.12 / 3.13
 - Docker et Docker Compose (base de données et Redis)
 - Git, et `make`
 
@@ -18,8 +18,8 @@ description: "Exécuter Fonrex depuis les sources avec des dépendances verrouil
 ```bash
 git clone https://github.com/fonrex/fonrex.git
 cd fonrex
-python3.12 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
+python3.12 -m venv .venv
+source .venv/bin/activate         # Windows: .venv\Scripts\activate
 ```
 
 ## 2. Installer les dépendances verrouillées
@@ -57,7 +57,10 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ## 5. Lancer le contrôle qualité
 
 ```bash
-make ci
+make fast                         # boucle rapide pendant le travail
+make ci                           # contrôle complet, celui de la CI
 ```
+
+Les cibles `make` utilisent `.venv` (ou `venv`) quand il existe, sans l'activer.
 
 Voir [Tests](testing.md). Avant d'ouvrir une pull request, lisez les [Règles d'architecture](architecture-rules.md) : chaque règle est garantie par un test. Les titres de pull request suivent Conventional Commits (`feat`, `fix`, `docs`, `chore`, `refactor`, `perf`, `test`), avec un sujet en minuscules.

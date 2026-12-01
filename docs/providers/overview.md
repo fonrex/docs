@@ -7,7 +7,7 @@ description: "How Fonrex queries its providers in parallel, chooses the search t
 
 # Providers Architecture Overview
 
-Fonrex collects data from public sources through **providers**: 14 for fundamentals, 4 specialised ones, 7 for news, plus Yahoo Finance and TradingView for prices. All of them run inside your instance, from your IP address (or your proxy).
+Fonrex collects data from public sources through **providers**: 14 for fundamentals, 9 specialised ones (SEC EDGAR, JustETF, OpenFIGI, index constituents, US Treasury, OECD, Bank of England, CFTC, ESEF), 7 for news, plus Yahoo Finance and TradingView for prices. All of them run inside your instance, from your IP address (or your proxy).
 
 ## A `/fundamental` request
 
@@ -35,7 +35,7 @@ JSON document with a Sources section (cached 1 hour)
 The runner gives each provider the most reliable identifier it has, in this order:
 
 1. For Yahoo Finance, the **symbol verified for the listing** (from the ISIN, quoted in the listing's currency). A listing without one is not sent to Yahoo — its bare ticker may be another instrument.
-2. For Google Finance, the ticker built from the exchange of the listing (`EPA:AIR`); for Gurufocus, the ticker with its Yahoo suffix (`AIR.PA`).
+2. For Google Finance, the ticker built from the exchange of the listing (`EPA:AIR`); for Gurufocus, the ticker with its Yahoo suffix (`AIR.PA`). Investing and ZoneBourse receive the ticker with the ISIN, to choose the listing of the place named by the suffix.
 3. An active `provider_url` mapping, then an active `provider_ticker` mapping.
 4. The ISIN, for the providers that search by ISIN (ZoneBourse, Investing, WSJ, MarketWatch, Fortuneo, BourseDirect, Boursorama, Gurufocus, InvestirLesEchos).
 5. The requested ticker.

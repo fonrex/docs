@@ -69,7 +69,7 @@ docker compose exec fonrex-api python import_assets.py
 
 ## 通过 Yahoo Finance 补充信息
 
-深度补充（关键指标、财务报表、盈利、分析师评级）是一个单独的步骤：
+深度补充（资料、关键指标、财务报表、盈利、分析师评级）是一个单独的步骤：
 
 ```bash
 # One instrument
@@ -79,7 +79,7 @@ docker compose exec fonrex-api python import_assets.py --enrich-only --isin US03
 docker compose exec fonrex-api python import_assets.py --enrich-only --file data/etf.csv --limit 100
 ```
 
-`--enrich-only` 需要配合 `--isin` 或 `--file` 使用。向 Yahoo 查询时使用为主上市品种验证过的代码；没有已验证代码的金融工具会被跳过，日志会说明原因。`GET /fundamental/deep?ticker=...&refresh=true` 可通过 API 对单个金融工具执行相同操作。
+`--enrich-only` 需要配合 `--isin` 或 `--file` 使用。向 Yahoo 查询时使用为主上市品种验证过的代码；没有已验证代码的金融工具会被跳过，日志会说明原因。资料步骤会填写金融工具的空字段（行业板块、细分行业、简介、网站…），以及该代码所验证的上市品种中为空的交易所和货币；已有的值保持不变。`GET /fundamental/deep?ticker=...&refresh=true` 可通过 API 对单个金融工具执行相同操作。
 
 `make db-seed` 导入默认目录并补充信息（`scripts/seed_database.py --enrich`）。
 
@@ -104,17 +104,23 @@ docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --isin
 ```
 
 - 没有价格的重复项会连同其映射一起删除。
-- 有价格的重复项会在报告中列出并保留。每次删除前都会重新检查价格，因此脚本可以在调度器导入数据时运行。
+- 不使用 `--move-prices` 时，有价格的重复项会在报告中列出并保留。每次删除前都会重新检查价格，因此脚本可以在调度器导入数据时运行。
 - 如果被删除的重复项是主上市品种，则保留的上市品种成为主上市品种。
 
-对于有价格的重复项，报告会说明保留的上市品种是否也有价格。如果没有，把价格数据移到保留的上市品种；否则重复项的价格只是同一序列的副本，可以删除。然后再次运行脚本：
+### 移动重复项的价格 {#moving-the-prices-of-a-duplicate}
 
-```sql
--- 保留的上市品种没有价格
-UPDATE prices_eod SET asset_listing_id = <kept_id> WHERE asset_listing_id = <duplicate_id>;
--- 保留的上市品种有自己的价格
-DELETE FROM prices_eod WHERE asset_listing_id = <duplicate_id>;
+重复项有价格，通常是因为早期的导入也把它标记成了主上市品种：这些价格属于同一金融工具、与保留的上市品种货币相同。`--move-prices` 会把它们交给保留的上市品种，然后删除重复项。运行期间请暂停调度器，并先预演一次：报告会给出每个上市品种被移动和被丢弃的 K 线数。
+
+```bash
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --move-prices --dry-run
+docker compose exec fonrex-api python scripts/clean_listing_duplicates.py --move-prices
 ```
+
+- 重复项的每个序列（周期）单独检查。当保留的上市品种在该周期有 K 线时，两个序列在共同的交易日上必须一致（收盘价相差在 1 % 以内；只有一方缺少收盘价也算差异），并且至少要比较五个交易日——对于五根或更少 K 线的重复序列，比较数量为两个序列中较短者所含的数量。
+- 当保留的上市品种在该周期没有任何 K 线时，无法比较：只有当保留的上市品种最终拥有可信的 Yahoo 代码（它自己的，或由重复项移交的）时，该序列才会被移动，以便下一次导入重新完整获取它。
+- 全部或全不：只要有一个序列不通过，就不会移动任何数据，重复项会连同每个周期的比较结果一起报告。它可能包含另一个金融工具的价格：请手动检查。
+- 否则，保留的上市品种缺少的 K 线会被移动；在共同的交易日上，保留原有的 K 线，只从重复项中补充其缺少的字段（成交量、复权收盘价…）。收到 K 线的序列会在下一次导入时重新完整获取，统一复权基准。周线和月线聚合会在被移动 K 线的时间范围内刷新。
+- 当保留的上市品种没有可信的 Yahoo 代码时，重复项的可信 Yahoo 代码（已验证或手动设置）会移交给它；其他映射随重复项一起删除。
 
 ## 下一步
 

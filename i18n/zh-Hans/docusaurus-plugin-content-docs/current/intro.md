@@ -20,7 +20,8 @@ Fonrex 以 **AGPL-3.0** 许可证分发。
 | **价格** | 按上市品种（listing）保存的日终历史数据（Yahoo Finance，TradingView 作为回退）、日/周/月 K 线、通过 WebSocket 推送的实时报价 |
 | **基本面** | 一份采用 EODHD 布局的文档，由 Yahoo Finance、已存储的深度基本面数据和 13 个抓取网站构建而成，并标注每个数字的来源 |
 | **技术指标** | 使用 pandas-ta 在服务端计算的 18 个指标、多指标请求和筛选器 |
-| **估值** | 包含三种模型（FCF、EPS、DDM）的 DCF、动态 WACC、模型对比和敏感性矩阵 |
+| **估值** | 包含三种模型（FCF、EPS、DDM）的 DCF、按货币 10 年期利率贴现的动态 WACC、模型对比和敏感性矩阵 |
+| **风险** | 基于其货币短期利率计算的上市品种波动率、最大回撤、风险价值、Calmar、Sharpe 和 Sortino |
 | **新闻** | 7 个新闻数据提供方，按 URL 和标题相似度去重 |
 | **数据质量** | 每次请求都进行范围检查和共识检查，每日针对已知资产运行 canary 检测，并提供告警 |
 | **集成** | OpenBB Workspace 小组件、Google Sheets 模板、Zipline 数据包（bundle） |

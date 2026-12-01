@@ -20,7 +20,8 @@ Fonrex est distribué sous licence **AGPL-3.0**.
 | **Prix** | Historique de fin de journée par cotation (Yahoo Finance, TradingView en solution de repli), barres quotidiennes/hebdomadaires/mensuelles, cours en temps réel par WebSocket |
 | **Données fondamentales** | Un document au format EODHD construit à partir de Yahoo Finance, des données fondamentales détaillées stockées et de 13 sites web scrapés, avec la source de chaque chiffre |
 | **Indicateurs techniques** | 18 indicateurs calculés côté serveur avec pandas-ta, requêtes multi-indicateurs et screener |
-| **Valorisation** | DCF avec trois modèles (FCF, EPS, DDM), WACC dynamique, comparaison des modèles et matrice de sensibilité |
+| **Valorisation** | DCF avec trois modèles (FCF, EPS, DDM), WACC dynamique actualisé au taux à 10 ans de la devise, comparaison des modèles et matrice de sensibilité |
+| **Risque** | Volatilité, drawdown maximal, valeur à risque, Calmar, Sharpe et Sortino d'une cotation, sur le taux court de sa devise |
 | **Actualités** | 7 fournisseurs d'actualités, dédupliquées par URL et par similarité des titres |
 | **Qualité des données** | Vérifications de plage et de consensus à chaque requête, exécution quotidienne d'un canary sur des actifs connus, alertes |
 | **Intégrations** | Widgets OpenBB Workspace, un modèle Google Sheets, un bundle de données Zipline |

@@ -7,7 +7,7 @@ description: "Comment Fonrex interroge ses fournisseurs en parallèle, choisit l
 
 # Vue d'ensemble de l'architecture des fournisseurs
 
-Fonrex collecte des données depuis des sources publiques au moyen de **fournisseurs** : 14 pour les données fondamentales, 4 spécialisés, 7 pour les actualités, plus Yahoo Finance et TradingView pour les prix. Tous s'exécutent dans votre instance, depuis votre adresse IP (ou votre proxy).
+Fonrex collecte des données depuis des sources publiques au moyen de **fournisseurs** : 14 pour les données fondamentales, 9 spécialisés (SEC EDGAR, JustETF, OpenFIGI, composition des indices, Trésor américain, OCDE, Banque d'Angleterre, CFTC, ESEF), 7 pour les actualités, plus Yahoo Finance et TradingView pour les prix. Tous s'exécutent dans votre instance, depuis votre adresse IP (ou votre proxy).
 
 ## Une requête `/fundamental`
 
@@ -35,7 +35,7 @@ JSON document with a Sources section (cached 1 hour)
 L'exécuteur donne à chaque fournisseur l'identifiant le plus fiable dont il dispose, dans cet ordre :
 
 1. Pour Yahoo Finance, le **symbole vérifié de la cotation** (à partir de l'ISIN, coté dans la devise de la cotation). Une cotation qui n'en a pas n'est pas envoyée à Yahoo : son ticker seul peut désigner un autre instrument.
-2. Pour Google Finance, le ticker construit à partir de la place de marché de la cotation (`EPA:AIR`) ; pour Gurufocus, le ticker avec son suffixe Yahoo (`AIR.PA`).
+2. Pour Google Finance, le ticker construit à partir de la place de marché de la cotation (`EPA:AIR`) ; pour Gurufocus, le ticker avec son suffixe Yahoo (`AIR.PA`). Investing et ZoneBourse reçoivent le ticker avec l'ISIN, pour choisir la cotation de la place désignée par le suffixe.
 3. Une correspondance `provider_url` active, puis une correspondance `provider_ticker` active.
 4. L'ISIN, pour les fournisseurs qui recherchent par ISIN (ZoneBourse, Investing, WSJ, MarketWatch, Fortuneo, BourseDirect, Boursorama, Gurufocus, InvestirLesEchos).
 5. Le ticker demandé.

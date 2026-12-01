@@ -38,15 +38,16 @@ curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/fundamental?ticke
 
 | 部分 | 内容 |
 |---|---|
-| `General` | 名称、ISIN、交易所、货币、国家、行业板块与细分行业、描述、地址、网站 |
+| `General` | 名称、ISIN、交易所、货币、国家、CIK、行业板块与细分行业、描述、地址、网站、上市日期（`IPODate`，UTC 日期，如 `1980-12-12`） |
 | `Highlights` | 市值、EBITDA、市盈率、每股收益、股息率、利润率、回报率、营收…… |
 | `Valuation` | 滚动与预期市盈率、市销率、市净率、企业价值比率 |
 | `SharesStats` | 流通股本与自由流通股、内部人士与机构持股、空头头寸 |
 | `Technicals` | Beta、52 周最高与最低价、移动平均线 |
 | `SplitsDividends` | 股息金额与股息率、派息率、相关日期、最近一次拆股 |
-| `AnalystRatings` | 一致评级、目标价、买入/持有/卖出评级数量 |
-| `Holders`, `InsiderTransactions`, `ESGScores` | 持有人、SEC Form 4 交易（美股）、ESG 评分 |
+| `AnalystRatings` | 一致评级（`Rating`）、目标价、买入/持有/卖出评级数量、分析师人数（`AnalystCount`），以及 Barron's 和 MarketWatch 显示的 `Sentiment` 标签 |
+| `Holders`, `InsiderTransactions`, `ESGScores` | 持有人、内部人交易（美股为 SEC Form 4，其他为 WSJ 列出的交易）、ESG 评分 |
 | `Earnings`, `Financials` | 已存储的盈利历史和财务报表 |
+| `Competitors` | 抓取类数据提供方（MarketWatch）列出的竞争对手，编号为 `0`、`1`… |
 | `Providers` | 每个数据提供方返回的内容 |
 | `Sources` | 每项数据的来源，例如 `{"Highlights": {"PERatio": "YahooFinance", "PEGRatio": "database (2026-10-01)"}}` |
 | `ETF_Data` | 仅适用于 ETF |
@@ -55,7 +56,9 @@ curl -s -H "X-API-KEY: $FONREX_API_KEY" "http://localhost:5000/fundamental?ticke
 
 1. 本次请求中 Yahoo Finance 的响应；
 2. 深度补全所存储的数据，标注为 `database (获取日期)`；
-3. 仅对于滚动市盈率、每股收益和股息率：发布相同指标的抓取类数据提供方（Google Finance、Barron's、MarketWatch、WSJ、Investing.com）。
+3. 仅对于滚动市盈率、每股收益和股息率：发布相同指标的抓取类数据提供方（Google Finance、Barron's、MarketWatch、WSJ、Investing.com）；在 `AnalystRatings` 中，还包括 Barron's 和 MarketWatch 显示的一致评级标签、分析师人数和情绪标签。
+
+对于金融工具和 Yahoo 留空的 ISIN、国家和 CIK，`General` 会从无错误响应的数据提供方中获取：先是 SEC EDGAR，然后是上述数据提供方，最后是其他数据提供方。
 
 当年预估值（Boursorama、ZoneBourse）和季度数据（Google Finance）属于不同的指标：它们从不作为后备来源，但可通过 `fmt=raw` 获取。
 
@@ -99,7 +102,10 @@ curl -s -H "X-API-KEY: $FONREX_API_KEY" \
 }
 ```
 
-数据使用已验证的代码（`meta.symbol`）从 Yahoo Finance 获取并存储。没有已验证的代码时不会获取任何数据：响应为数据库中已有的内容，`meta.source` 为 `database`，`meta.note` 给出原因。完整响应按金融工具缓存 24 小时；每个请求只会收到其所请求的部分。
+数据使用已验证的代码（`meta.symbol`）从 Yahoo Finance 获取并存储。补全还会填写金融工具资料中的空字段（行业板块、细分行业、简介、网站…），以及该代码所验证的上市品种中为空的交易所和货币；已有的值保持不变。
+
+- **财务报表**：除合计项外，每张报表还包含比率所需的科目：`total_current_assets`、`total_current_liabilities`、`ppe_net` 和 `accounts_payable`（资产负债表），`income_before_tax`（利润表）。银行或保险公司不公布流动资产和流动负债：它们保持为 `null`。刷新绝不会清除已存储的数据：Yahoo 不再提供某一期间的某个科目时，保留已存储的值。
+- **分析师评级**：平均、中位、最低和最高目标价，分析师人数，以及当月的投票。Yahoo 未提供的值为 `null`（未知，而不是零）。没有已验证的代码时不会获取任何数据：响应为数据库中已有的内容，`meta.source` 为 `database`，`meta.note` 给出原因。完整响应按金融工具缓存 24 小时；每个请求只会收到其所请求的部分。
 
 ---
 

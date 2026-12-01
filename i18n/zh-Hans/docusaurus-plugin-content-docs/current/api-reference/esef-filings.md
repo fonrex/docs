@@ -53,8 +53,13 @@ filings.xbrl.org 表示其索引**并不完整**。找不到任何德国公司�
 | `operating_income` | `ProfitLossFromOperatingActivities` |
 | `total_assets` | `Assets` |
 | `operating_cashflow` | `CashFlowsFromUsedInOperatingActivities` |
+| `income_before_tax` | `ProfitLossBeforeTax` |
+| `total_current_assets` | `CurrentAssets`，然后是不含持有待售资产的流动资产（Airbus、Pernod Ricard） |
+| `total_current_liabilities` | `CurrentLiabilities`，然后是不含持有待售负债的流动负债 |
+| `ppe_net` | `PropertyPlantAndEquipment`，然后是 `PropertyPlantAndEquipmentIncludingRightofuseAssets`（Airbus 和 Pernod Ricard 自 2024 年起） |
+| `accounts_payable` | `TradeAndOtherCurrentPayablesToTradeSuppliers`，然后是 `TradeAndOtherCurrentPayables` |
 
-公司未标记的数字不会出现。ESEF 中很少标记加权平均股数，银行也没有营业收入：实际上，根据公司不同，30 个数字中会填入 14 至 21 个。
+公司未标记的数字不会出现。ESEF 中很少标记加权平均股数，银行也没有营业收入：实际上，根据公司不同，最初的 30 个数字中会填入 14 至 21 个。迁移 030 新增的五个科目（共 35 个数字）只有在公司标记时才会读取：未标记的税前利润（Airbus）绝不会被计算出来。
 
 ## 新鲜度
 

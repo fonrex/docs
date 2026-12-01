@@ -104,12 +104,13 @@ Ajoutez ensuite des tickers dans la colonne A de la feuille **Watchlist** (à pa
 | `=FONREX_DIVIDEND_YIELD("AIR.PA")` | Rendement du dividende (ratio) |
 | `=FONREX_INTRINSIC_VALUE("AIR.PA")` | Valeur DCF de consensus |
 | `=FONREX_RSI("AAPL")` | RSI sur 14 périodes |
+| `=FONREX_RISK("AIR.PA", "sharpe", 3)` | Une mesure de risque sur les 3 dernières années de prix journaliers stockés (1 à 10) : `volatility` (par défaut), `return`, `max_drawdown`, `calmar`, `var`, `cvar` (historiques, 95 %), `sharpe`, `sortino` ou `risk_free_rate`. Un ratio (0,2 = 20 %), pertes négatives ; `N/A` et la raison quand Sharpe ou Sortino n'a pas de taux |
 
 Google met en cache les formules personnalisées pendant 30 minutes ; utilisez les entrées du menu **Refresh** pour obtenir des données à jour.
 
 ## Ce que le script appelle
 
-Uniquement des requêtes `GET`, avec `Authorization: Bearer <key>`, vers votre instance : `/fundamental/deep`, `/dcf/{ticker}` et `/technical/{ticker}/multi` pour les rafraîchissements du menu, et `/fundamental` pour deux des formules. Le DCF a besoin des données fondamentales détaillées du ticker : rafraîchissez d'abord la feuille *Fundamentals*.
+Uniquement des requêtes `GET`, avec `Authorization: Bearer <key>`, vers votre instance : `/fundamental/deep`, `/dcf/{ticker}` et `/technical/{ticker}/multi` pour les rafraîchissements du menu, `/fundamental` pour deux des formules, et `/risk/{ticker}` pour `FONREX_RISK` (il faut les prix journaliers du ticker : ingérez-les d'abord). Le DCF a besoin des données fondamentales détaillées du ticker : rafraîchissez d'abord la feuille *Fundamentals*.
 
 ## Limites
 

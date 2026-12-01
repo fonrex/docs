@@ -66,7 +66,15 @@ curl -s -H "$AUTH" "http://localhost:5000/factors/exposure/AIR.PA?model=carhart"
 
 The stored prices are regressed on the Fama/French factors of their region (in US dollars): betas, t-stats, annualised alpha, R². See [Fama/French factors](../api-reference/factors.md).
 
-## 5. Add the positioning of the futures markets
+## 6. Measure the risk of a listing
+
+```bash
+curl -s -H "$AUTH" "http://localhost:5000/risk/AIR.PA?years=3&confidence=0.99"
+```
+
+Volatility, maximum drawdown, historical and Gaussian VaR and CVaR, Calmar, and Sharpe and Sortino on the short-term rate of the listing's currency (US Treasury, SONIA, OECD), all measured on the stored daily prices. See [Risk metrics](../api-reference/risk.md).
+
+## 7. Add the positioning of the futures markets
 
 The Commitments of Traders of the CFTC give, every week, the net position of the speculators in the US futures markets and its COT index, a sentiment signal to combine with prices:
 

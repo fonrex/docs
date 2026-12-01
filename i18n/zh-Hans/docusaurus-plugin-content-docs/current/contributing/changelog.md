@@ -69,16 +69,42 @@ description: "项目历史、功能新增、Schema 迁移和版本更新"
 - **Gurufocus** 读取股票的摘要页面（`/stock/TSLA/summary`）：GF Score、Piotroski F-Score、Beneish M-Score、Altman Z-Score、ROIC、市盈率、利润率、负债权益比、EPS 和营收，每个数值都取自其带标签的行，并按取值范围校验。其搜索可以通过 Cloudflare，保留后缀所指的交易所；当 GF Score 徽章在浏览器中渲染时，从服务器渲染的页面状态中读取该分数。
 - **ZoneBourse** 读取分析师一致评级和目标价（保留千位）、MSCI ESG 评级、员工人数，以及估值和财务表格（当前财年的预估值）。
 - **Investing** 既读取英文站点，也读取法文站点（`fr.investing.com`），并读取以 `<dt>`/`<dd>` 成对书写的关键数据，无论两者之间隔着什么。
+- **MSN** 读取 MSN Finance 的 JSON 服务 `QuoteSummary`（行情页面不含任何基本面数据）：行情、估值、收益率、利润率、回报率、负债、营收和净利润。新增可选设置 `MSN_FINANCE_API_KEY`。
+- **Barron's、MarketWatch 和 WSJ** 在页面缺少数据时，改用其网站的 JSON 行情服务（Dylan）；被拒绝的 `entitlementToken` 会被从网站重新读取的 token 替换。Barron's 和 MarketWatch 给出分析师评级、分析师人数和情绪标签（`/fundamental` 的 `AnalystRatings` 中的 `AnalystCount` 和 `Sentiment`）；MarketWatch 列出竞争对手（新增 `Competitors` 部分），并且只保留关于所请求 ISIN 的响应；当 SEC 没有数据时，WSJ 的内部人交易会填入 `InsiderTransactions`。
+- **Google Finance** 保留 `代码:交易所` 形式的 ticker，并通过网站搜索解析 ISIN。**Investing** 和 **ZoneBourse** 通过其网站的搜索服务查找页面，选择 ticker 后缀所指交易所的上市品种，并且只读取自己网站的页面；新增可选设置 `INVESTING_USER_AGENT` 和 `ZONEBOURSE_USER_AGENT`。
+- `/fundamental` 从 SEC EDGAR、然后从各数据提供方填写 `General` 的 ISIN、国家和 CIK，并以 UTC 日期给出 `IPODate`。
+- **Yahoo 新闻**在 yfinance 1.8.0 下恢复正常（Yahoo 撤下了 1.7 使用的接口）：此前所有文章都被丢弃。
 
 ### 资产导入
 - **再次导入文件不再产生重复的上市品种。** 补充信息流程会填充导入上市品种的空交易所；现在没有交易所的行会匹配同一金融工具、ticker 和货币的上市品种，不论其交易所。`scripts/clean_listing_duplicates.py`（`--dry-run`、`--isin`）会删除旧版导入产生的重复项。参见[导入资产](../guides/import-assets.md#removing-listing-duplicates)。
 - **每个金融工具只有一个主上市品种。** 导入程序会考虑之前批次或之前导入已存储的上市品种。迁移 029 取消多余主上市品种的标记（优先保留活跃的，其次保留最早的），并添加部分唯一索引 `uq_asset_listings_one_primary`。
+- **`scripts/clean_listing_duplicates.py --move-prices`** 在两个序列一致时，把重复项的价格交给保留的上市品种，然后删除重复项。请参阅[资产导入](../guides/import-assets.md#moving-the-prices-of-a-duplicate)。
 
 ### 运维与文档
 - **外部 PostgreSQL**：entrypoint 等待 `DATABASE_URL` 的主机和端口，而不再总是等待 `db:5432`。参见 [Docker 部署](../deployment/docker.md#external-database)。
 - **Swagger UI**（`/docs`）新增 *Authorize* 按钮：OpenAPI 文档声明了 `X-API-KEY` 和 Bearer 两种方案，公开路径不需要任何方案。密钥校验方式不变。
 - **盈利历史**重新被存储：此前补充信息流程读不到 yfinance 返回的任何行，`earnings_history` 一直为空。现在会填写 `period_end` 和 `surprise`。
 - **`fmt=eodhd`** 现在被描述为与 EODHD 基本面格式兼容的布局：Fonrex 与 EODHD 没有关联，也从不调用它。
+
+### 风险指标 {#risk-metrics}
+- **`GET /risk/{ticker}`**：基于上市品种最近 1 到 10 年已存储的日线收盘价，计算波动率、最大回撤及其日期、历史和高斯 VaR 与 CVaR、Calmar、Sharpe 和 Sortino。请参阅[风险指标](../api-reference/risk.md)。
+- **上市品种货币的无风险利率**，逐日读取：USD 为美国财政部 3 个月利率，GBP 为英格兰银行月度 SONIA，其他 24 种货币为 OECD 的 3 个月利率。没有利率时，不计算 Sharpe 和 Sortino，结果会说明原因：不使用任何固定利率。
+- 新增数据提供方 **OECD** 和**英格兰银行**（共 23 个数据提供方）；利率存储在 `macro_observations` 中；新增设置 `OECD_REFRESH_HOURS`、`OECD_RETRY_MINUTES`、`BOE_REFRESH_HOURS`、`BOE_RETRY_MINUTES`；`scripts/load_short_rates.py`。
+- 一个 **OpenBB 组件**（共 30 个）：*Fonrex Risk*，位于 EU Markets 应用的 *Factors* 标签页。一个 **Google Sheets** 公式：`=FONREX_RISK(ticker, metric, years)`。
+
+### DCF 使用各货币的 10 年期利率 {#the-10-year-rate-of-every-currency-in-the-dcf}
+- **DCF 按每个估值所用货币的 10 年期利率贴现**：欧元为 ECB，美元为 FRED 或美国财政部，然后是 OECD 对这些货币及其覆盖的其他货币的月度 10 年期收益率（欧元取德国）。`risk_free_rate_source` 新增取值 `oecd_live`、`oecd_cached`、`oecd_stale`。
+- 只有在没有任何来源时才使用 `DCF_RISK_FREE_RATE`，并给出说明原因的警告；如果其货币有来源，这样的估值不会被缓存。
+
+### 财务报表与补全 {#financial-statements-and-enrichment}
+- `financial_statements` 新增**五个科目**（迁移 030）：`total_current_assets`、`total_current_liabilities`、`ppe_net`、`accounts_payable`、`income_before_tax`，由基于 Yahoo 的补全填写；SEC 和 ESEF 申报文件映射相同的科目。`scripts/load_sec.py`（新增）读取目录中的 SEC 申报文件——升级后运行一次 `--force`；`scripts/statements_coverage.py` 报告每个来源填写了哪些科目。
+- **刷新不再清除已存储的数据**：只写入 Yahoo 提供的科目，空的期间不会创建行。一次性的 SQL 步骤可删除旧版本创建的空行：请参阅[数据模型](../architecture/data-model.md#after-the-upgrade-to-migration-030)。
+- **分析师评级**存储平均和中位目标价（此前把股价当作平均值存储）、分析师人数和当月的投票；未知值为 `NULL`，而不是 0。
+- **补全会存储金融工具资料**（行业板块、细分行业、简介、网站），`import_assets.py --enrich-only` 也会。Yahoo 的行业板块和细分行业不再复制到 `gic_*` 列。每次补全只读取一次 Yahoo 的 info。
+
+### 开发 {#development}
+- `make fast`：lint、类型检查（对类型化边界运行严格模式的 mypy）、迁移和守护测试。Docker 运行时，`make ci` 会自动运行 TimescaleDB 测试。`make clean` 可在 GNU `find` 下运行。
+- `AGENTS.md` 新增五条规则（20 到 24）：守护只会收紧、各层只捕获预期的异常、唯一的线程边界、不使用已弃用的调用、Alembic 是唯一的模式权威。请参阅[架构规则](architecture-rules.md)。
 
 ## 2026 年 10 月——默认安全、按上市品种存储价格、经过验证的数据提供方数据
 
