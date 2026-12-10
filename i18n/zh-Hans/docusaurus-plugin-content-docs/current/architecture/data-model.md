@@ -149,7 +149,7 @@ COMMIT;  -- or ROLLBACK if the count differs
 |---|---|
 | `news_articles` | 在 `url` 上唯一；为信息流和统计建有索引。旧文章不会自动清除 |
 | `macro_rates_cache` | 从 FRED 和 ECB 读取的序列（`source`），在 `(series_id, observation_date)` 上唯一 |
-| `macro_observations` | Eurostat 指标、OECD 的月度 3 个月利率和 10 年期政府债券收益率（source 为 `oecd`，指标为 `rate_3m` 和 `rate_10y`），以及英格兰银行的月度 SONIA（source 为 `boe`，指标为 `rate_on`，`geo` 为 `GBR`）：每个 `(source, indicator, geo, period)` 一个值；期间以其第一天标注，修订会替换该期间的值；`status` 保留来源的标记（`e` 表示估计值） |
+| `macro_observations` | Eurostat 指标、OECD 的月度 3 个月利率和 10 年期政府债券收益率（source 为 `oecd`，指标为 `rate_3m` 和 `rate_10y`），英格兰银行的月度 SONIA（source 为 `boe`，指标为 `rate_on`，`geo` 为 `GBR`），以及 FRED 的美国 GNP 年度价格水平指数（source 为 `fred`，指标为 `gnp_deflator`，`geo` 为 `USA`，频率 `annual`，单位 `index`；用于 Ohlson 评分的规模项）：每个 `(source, indicator, geo, period)` 一个值；期间以其第一天标注，修订会替换该期间的值；`status` 保留来源的标记（`e` 表示估计值） |
 | `macro_series_loads` | 每个序列（指标和国家）一行：最近一次读取的时间、第一个和最后一个期间、来源公布的最近更新时间 |
 | `yield_curve_points` | 美国财政部的每日收益率曲线（名义曲线自 1990 年起，实际曲线自 2003 年起）：每个 `(source, curve, rate_date, tenor)` 一个利率，以比率表示（实际收益率可能为负）；`tenor_months` 用于排序曲线；某天未公布的期限没有行 |
 | `yield_curve_loads` | 每条曲线每年一行：最近一次读取的时间、天数、第一天和最后一天。在年末之后读取过的过去年份不再重新读取 |

@@ -97,7 +97,7 @@ The OECD and Bank of England rates are stored in `macro_observations` and read a
 
 ```bash
 docker compose exec fonrex-api python scripts/load_short_rates.py                 # whole history the first time, then the last 24 months
-docker compose exec fonrex-api python scripts/load_short_rates.py --source boe     # one source only: oecd, oecd_10y or boe
+docker compose exec fonrex-api python scripts/load_short_rates.py --source boe     # one source only: oecd, oecd_10y, boe or fred (the price-level index of the Ohlson score)
 docker compose exec fonrex-api python scripts/load_short_rates.py --force          # even when read recently
 ```
 

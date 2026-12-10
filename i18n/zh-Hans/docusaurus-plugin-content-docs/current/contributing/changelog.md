@@ -102,6 +102,17 @@ description: "项目历史、功能新增、Schema 迁移和版本更新"
 - **分析师评级**存储平均和中位目标价（此前把股价当作平均值存储）、分析师人数和当月的投票；未知值为 `NULL`，而不是 0。
 - **补全会存储金融工具资料**（行业板块、细分行业、简介、网站），`import_assets.py --enrich-only` 也会。Yahoo 的行业板块和细分行业不再复制到 `gic_*` 列。每次补全只读取一次 Yahoo 的 info。
 
+### 比率与评分 {#ratios-and-scores}
+- **`GET /ratios/{ticker}`**：按财年计算的上市品种财务比率——盈利能力、流动性、营运效率、偿债能力，以及按每个财年末股价计算的估值。**`GET /scores/{ticker}`**：Piotroski F-score、Altman Z'' 与原始 Z、Beneish M-score 和 Ohlson O-score，各自附带组成项。请参阅[比率与评分](../api-reference/ratios-scores.md)。
+- **优先采用申报**：一个财年先读取 SEC 或 ESEF 申报，仅对同一财年、同一货币才补充 Yahoo 数据。每个数字都注明来源和推导科目（税前利润、负债合计、申报中的总债务、销售及管理费用），并说明是否混合了两个来源；无法计算的数字为 `null`，原因取自一个封闭列表。在 Fonrex 中计算（`Decimal`），没有新增依赖。
+- **按 Ohlson 的定义计算规模项**：以美元计的总资产除以美国 GNP 价格水平指数（1968 = 100），该指数无需密钥从 FRED 读取。新增数据提供方 **FRED**，新增设置 `FRED_REFRESH_HOURS` 和 `FRED_RETRY_MINUTES`，以及 `scripts/load_short_rates.py --source fred`。
+- **SEC 报表读取更多科目**：应付账款、应收账款、债务和回购的更细分 US GAAP 概念，以及申报中公布的债务、租赁、负债和销售及管理费用的组成部分。请用 `scripts/load_sec.py --force` 重新读取一次公司数据。
+- 两个 **OpenBB 组件**（共 32 个）：EU Markets 应用 *Factors* 标签页中的 *Fonrex Ratios* 和 *Fonrex Scores*。两个 **Google Sheets** 公式：`=FONREX_RATIO(ticker, ratio, year)` 和 `=FONREX_SCORE(ticker, score, year)`。
+
+### FinanceToolkit {#financetoolkit}
+- **`GET /statements/{ticker}`**：比率与评分读取的报表科目，每个科目附带来源、概念和推导标记，以及与上一年相比发生变化的概念，并说明公司是否为银行或保险公司。不缓存。
+- **用您的实例驱动 FinanceToolkit**：`integrations/financetoolkit/fonrex_financetoolkit.py` 使用只读密钥，根据 `/statements` 和已存储的价格构建 FinanceToolkit `Toolkit` 的输入。FinanceToolkit 不是 Fonrex 的依赖。请参阅 [FinanceToolkit 指南](../guides/financetoolkit.md)。
+
 ### 开发 {#development}
 - `make fast`：lint、类型检查（对类型化边界运行严格模式的 mypy）、迁移和守护测试。Docker 运行时，`make ci` 会自动运行 TimescaleDB 测试。`make clean` 可在 GNU `find` 下运行。
 - `AGENTS.md` 新增五条规则（20 到 24）：守护只会收紧、各层只捕获预期的异常、唯一的线程边界、不使用已弃用的调用、Alembic 是唯一的模式权威。请参阅[架构规则](architecture-rules.md)。

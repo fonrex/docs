@@ -85,10 +85,12 @@ flowchart TD
 | `routers/` | HTTP 适配器，每个功能一个模块 |
 | `use_cases/` | 基本面、专项数据提供方和实时功能的应用逻辑，位于端口之后 |
 | `historical/`, `technical/`, `news/`, `valuation/`, `factors/`, `risk/`, `monitoring/`, `macro/` | 功能服务 |
+| `ratios/`, `scores/` | 以 `Decimal` 计算的比率与评分引擎，无输入输出；由 `valuation/ratios_service.py` 读取所需的报表和价格 |
 | `database/`, `cache/` | SQLAlchemy 仓储、Redis |
 | `financials/providers/`, `news/providers/` | 数据提供方，全部基于 `BaseFinancialProvider` 构建 |
 | `realtime/` | 实时 worker 和 WebSocket 连接管理器 |
 | `integrations/openbb/` | OpenBB 组件、仪表板和适配器 |
+| `integrations/financetoolkit/` | 通过 HTTP API 为 FinanceToolkit 提供数据的客户端模块（不在 API 镜像中） |
 | `zipline_bundle/` | Zipline 数据包（API 不导入） |
 
 仓库中的 `ARCHITECTURE.md` 是详细参考：模块地图、所有路由、所有迁移以及已知限制。

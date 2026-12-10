@@ -22,9 +22,10 @@ Fonrex 以 **AGPL-3.0** 许可证分发。
 | **技术指标** | 使用 pandas-ta 在服务端计算的 18 个指标、多指标请求和筛选器 |
 | **估值** | 包含三种模型（FCF、EPS、DDM）的 DCF、按货币 10 年期利率贴现的动态 WACC、模型对比和敏感性矩阵 |
 | **风险** | 基于其货币短期利率计算的上市品种波动率、最大回撤、风险价值、Calmar、Sharpe 和 Sortino |
+| **比率与评分** | 按财年计算的盈利能力、流动性、营运效率、偿债能力和估值比率，以及附带组成项的 Piotroski、Altman、Beneish 和 Ohlson 评分，优先采用 SEC 或 ESEF 申报，每个数字都注明来源 |
 | **新闻** | 7 个新闻数据提供方，按 URL 和标题相似度去重 |
 | **数据质量** | 每次请求都进行范围检查和共识检查，每日针对已知资产运行 canary 检测，并提供告警 |
-| **集成** | OpenBB Workspace 小组件、Google Sheets 模板、Zipline 数据包（bundle） |
+| **集成** | OpenBB Workspace 小组件、Google Sheets 模板、notebook 中的 FinanceToolkit、Zipline 数据包（bundle） |
 
 ## Fonrex 与商业数据 API 对比
 

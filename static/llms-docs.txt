@@ -30,9 +30,10 @@ Fonrex is distributed under the **AGPL-3.0** license.
 | **Technical indicators** | 18 indicators computed server-side with pandas-ta, multi-indicator requests and a screener |
 | **Valuation** | DCF with three models (FCF, EPS, DDM), dynamic WACC discounted with the 10-year rate of the currency, model comparison and sensitivity matrix |
 | **Risk** | Volatility, maximum drawdown, value at risk, Calmar, Sharpe and Sortino of a listing, on the short-term rate of its currency |
+| **Ratios and scores** | Profitability, liquidity, efficiency, solvency and valuation ratios by fiscal year, Piotroski, Altman, Beneish and Ohlson scores with their components, from the SEC or ESEF filing first, each figure naming its sources |
 | **News** | 7 news providers, deduplicated by URL and title similarity |
 | **Data quality** | Range and consensus checks on every request, a daily canary run against known assets, alerts |
-| **Integrations** | OpenBB Workspace widgets, a Google Sheets template, a Zipline data bundle |
+| **Integrations** | OpenBB Workspace widgets, a Google Sheets template, FinanceToolkit in a notebook, a Zipline data bundle |
 
 ## Fonrex compared with a commercial data API
 
@@ -229,13 +230,22 @@ curl -s -X POST -H "X-API-KEY: $KEY" -H "Content-Type: application/json" \
 
 `GET /dcf` computes the FCF model; `/compare` and a `POST` naming several models weigh FCF, EPS and DDM 50/30/20. WACC from CAPM with the 10-year rate of the currency of the statements (FRED or the Treasury for USD, the ECB for EUR, the OECD for the other currencies it covers). `wacc_params.cost_of_equity_model` (`ff3`, `ff5`, `carhart`) replaces the CAPM by a cost of equity from the [Fama/French factors](../api-reference/factors.md). See [Valuation & DCF](../api-reference/valuation-dcf.md).
 
+### Ratios and scores
+
+```bash
+curl -s -H "X-API-KEY: $KEY" "http://localhost:5000/ratios/AIR.PA?years=5"
+curl -s -H "X-API-KEY: $KEY" "http://localhost:5000/scores/AIR.PA?years=5"
+```
+
+The ratios of each fiscal year (margins, returns, liquidity, turnovers, solvency, valuation at the share price of the year end) and the Piotroski, Altman, Beneish and Ohlson scores with their components, from the SEC or ESEF filing first, then Yahoo. A figure that cannot be measured is `null` with its reason. See [Ratios and scores](../api-reference/ratios-scores.md); to work in FinanceToolkit instead, see the [FinanceToolkit guide](../guides/financetoolkit.md).
+
 ## 4. Google Sheets
 
-The template refreshes fundamentals, DCF and indicators for a watchlist, and offers `=FONREX_PE()`, `=FONREX_DIVIDEND_YIELD()`, `=FONREX_INTRINSIC_VALUE()`, `=FONREX_RSI()` and `=FONREX_RISK()`. Google's servers reach your instance through a tunnel. See the [Google Sheets guide](../guides/google-sheets-connector.md).
+The template refreshes fundamentals, DCF and indicators for a watchlist, and offers `=FONREX_PE()`, `=FONREX_DIVIDEND_YIELD()`, `=FONREX_INTRINSIC_VALUE()`, `=FONREX_RSI()`, `=FONREX_RISK()`, `=FONREX_RATIO()` and `=FONREX_SCORE()`. Google's servers reach your instance through a tunnel. See the [Google Sheets guide](../guides/google-sheets-connector.md).
 
 ## 5. OpenBB Workspace
 
-Add your instance URL as a data source, with your key in the `X-API-KEY` header: 19 widgets and two dashboards (EU Markets, Screener & Macro). See the [OpenBB guide](../guides/openbb-workspace.md).
+Add your instance URL as a data source, with your key in the `X-API-KEY` header: 32 widgets and two dashboards (EU Markets, Screener & Macro). See the [OpenBB guide](../guides/openbb-workspace.md).
 
 :::info
 Fonrex displays raw financial data and analytical outputs. It does not constitute investment advice.
@@ -606,6 +616,8 @@ Clients send a key as `Authorization: Bearer <key>` or `X-API-KEY: <key>`. See [
 | `OECD_RETRY_MINUTES` | `15` | Minutes before the OECD is asked again after a failed reading; the stored rates are used meanwhile (1 to 1440) |
 | `BOE_REFRESH_HOURS` | `24` | Hours before the monthly SONIA of the Bank of England (the rate of the pound, since 1997; free, no key) is read again (1 to 720) |
 | `BOE_RETRY_MINUTES` | `15` | Minutes before the Bank of England is asked again after a failed reading (1 to 1440) |
+| `FRED_REFRESH_HOURS` | `24` | Hours before the US GNP price-level index of FRED (annual, from 1929; the size term of Ohlson's O-score; free, no key, not the API of `FRED_API_KEY`) is read again by `GET /scores` and `scripts/load_short_rates.py`; a failed reading keeps the stored index (1 to 720) |
+| `FRED_RETRY_MINUTES` | `15` | Minutes before FRED is asked again for the index after a failed reading (1 to 1440) |
 | `COT_REFRESH_HOURS` | `24` | Hours before the current year of a Commitments of Traders report is read again (1 to 720); the years up to 2016, and a later past year read from 15 January of the next year on, are never read again |
 
 ## Factors and exchange rates
@@ -1505,6 +1517,7 @@ Import the listings of step 1, set `FONREX_API_KEY`, then open the notebook in J
 - [Historical prices API](../api-reference/historical.md)
 - [Ingesting historical data](ingest-historical-data.md)
 - [Quant & Algo-Trader pathway](../pathways/quant-trader.md)
+- [FinanceToolkit from your instance](financetoolkit.md): its ratios and models on your stored statements and prices
 
 
 
@@ -1693,12 +1706,14 @@ Then add tickers in column A of the **Watchlist** sheet (from row 2: `AAPL`, `AI
 | `=FONREX_INTRINSIC_VALUE("AIR.PA")` | DCF consensus value |
 | `=FONREX_RSI("AAPL")` | 14-period RSI |
 | `=FONREX_RISK("AIR.PA", "sharpe", 3)` | One risk metric over the last 3 years of daily prices stored (1 to 10): `volatility` (default), `return`, `max_drawdown`, `calmar`, `var`, `cvar` (historical, 95 %), `sharpe`, `sortino` or `risk_free_rate`. A ratio (0.2 = 20 %), losses negative; `N/A` and the reason when Sharpe or Sortino has no rate |
+| `=FONREX_RATIO("AIR.PA", "roe", 2025)` | One financial ratio of the fiscal year ending in 2025 (the latest when the year is left out): margins, returns and yields as fractions (0.2 = 20 %), turnovers and coverages as multiples, `dso`, `dio`, `dpo` and `cash_conversion_cycle` in days (e.g. `gross_margin`, `net_margin`, `roe`, `roic`, `current_ratio`, `debt_to_equity`, `interest_coverage`, `pe`, `ev_ebitda`, `fcf_yield`). `N/A` and the reason when it cannot be measured |
+| `=FONREX_SCORE("AIR.PA", "piotroski", 2025)` | One score of the fiscal year: `piotroski` (default, 0 to 9), `altman` (Z''), `altman_original` (Z of 1968, on the market value), `beneish` or `ohlson`. `N/A` and the reason (a missing component, a bank or an insurer) |
 
 Google caches custom formulas for 30 minutes; use the **Refresh** menu items for fresh data.
 
 ## What the script calls
 
-Only `GET` requests, with `Authorization: Bearer <key>`, to your instance: `/fundamental/deep`, `/dcf/{ticker}` and `/technical/{ticker}/multi` for the menu refreshes, `/fundamental` for two of the formulas, and `/risk/{ticker}` for `FONREX_RISK` (it needs the daily prices of the ticker: ingest them first). The DCF needs the deep fundamentals of the ticker: refresh the *Fundamentals* sheet first.
+Only `GET` requests, with `Authorization: Bearer <key>`, to your instance: `/fundamental/deep`, `/dcf/{ticker}` and `/technical/{ticker}/multi` for the menu refreshes, `/fundamental` for two of the formulas, `/risk/{ticker}` for `FONREX_RISK` (it needs the daily prices of the ticker: ingest them first), and `/ratios/{ticker}` and `/scores/{ticker}` for `FONREX_RATIO` and `FONREX_SCORE` (they need the annual statements of the company, see [Ratios and scores](../api-reference/ratios-scores.md)). The DCF needs the deep fundamentals of the ticker: refresh the *Fundamentals* sheet first.
 
 ## Limitations
 
@@ -1752,7 +1767,7 @@ description: "Connect your self-hosted Fonrex instance to OpenBB Workspace widge
 
 1. In OpenBB Workspace, right-click on the dashboard and select **Add data** (or open the backend connections).
 2. Enter the URL of your instance, e.g. `http://localhost:5000` or `https://myfonrex.share.zrok.io`.
-3. OpenBB reads `/widgets.json` and lists the 30 widgets. This file and `/apps.json` answer without a key.
+3. OpenBB reads `/widgets.json` and lists the 32 widgets. This file and `/apps.json` answer without a key.
 
 ## Step 2 — Add the key
 
@@ -1773,7 +1788,7 @@ Every `/openbb/...` route requires it.
 - *Technical*: technical chart and multi-indicator chart
 - *News*: news of the ticker and global feed
 - *Watchlist*: batch quotes
-- *Factors*: Fama/French 5-factor exposure of the ticker, returns of the European factors, and the risk of the ticker (3 years, VaR at 95 %)
+- *Factors*: Fama/French 5-factor exposure of the ticker, returns of the European factors, the risk of the ticker (3 years, VaR at 95 %), and its ratios and scores (5 fiscal years)
 
 **Fonrex — Screener & Macro** — discovery:
 - *Screener*: technical screener (e.g. RSI < 30)
@@ -1794,6 +1809,8 @@ Import them from the Apps menu of OpenBB, or add widgets one by one to your own 
 | `fonrex_insider_transactions` | Fonrex Insider Transactions | Fundamentals | table |
 | `fonrex_sec_check` | Fonrex SEC Check | Fundamentals | table |
 | `fonrex_esef_check` | Fonrex ESEF Check | Fundamentals | table |
+| `fonrex_ratios` | Fonrex Ratios | Fundamentals | table |
+| `fonrex_scores` | Fonrex Scores | Fundamentals | table |
 | `fonrex_etf_details` | Fonrex ETF Details | Fundamentals | table |
 | `fonrex_eod` | Fonrex EOD History | Historical | chart |
 | `fonrex_history` | Fonrex OHLCV History | Historical | chart |
@@ -1829,12 +1846,119 @@ The routes behind them are listed in the [OpenBB API reference](../api-reference
 - **DCF** needs the deep fundamentals of the ticker: open the deep fundamentals widget first.
 - **Factor exposure** needs the daily prices of the ticker (`POST /historical/ingest`, or open the EOD widget first); the factor files and the ECB exchange rates are downloaded on first use.
 - **Risk** needs the daily prices of the ticker too. Sharpe and Sortino use the short-term rate of its currency (US Treasury, SONIA, OECD); without one, the widget says why. See [Risk metrics](../api-reference/risk.md).
+- **Ratios and scores** need the annual statements of the company (`/fundamental/deep` with `refresh=true`, or a reading of its SEC or ESEF filings), and the daily prices for the valuation ratios. A score is empty when one of its components cannot be measured, and for a bank or an insurer. See [Ratios and scores](../api-reference/ratios-scores.md).
 
 ## Troubleshooting
 
 - **Connection refused**: check `docker compose ps` and that OpenBB can reach the URL.
 - **401 / 403**: the `X-API-KEY` header is missing or does not match a key of your `.env` (restart the API after changing it).
 - **CORS error**: the browser calls your instance from the OpenBB origin. `OPENBB_ALLOWED_ORIGIN` (default `https://pro.openbb.co`) lists the allowed origins, comma-separated.
+
+
+
+<!-- FILE: /docs/guides/financetoolkit.md -->
+
+---
+id: "financetoolkit"
+title: "FinanceToolkit from Your Instance"
+sidebar_label: "FinanceToolkit"
+description: "Feed FinanceToolkit in a notebook with the statements and prices of your Fonrex instance, read through the HTTP API with a read-only key"
+---
+
+# FinanceToolkit from Your Instance
+
+[FinanceToolkit](https://github.com/JerBouma/FinanceToolkit) computes ratios, models and scores from statements and daily prices, which it usually downloads from Financial Modeling Prep or Yahoo Finance. A small helper of the Fonrex repository, `integrations/financetoolkit/fonrex_financetoolkit.py`, gives it the data of your instance instead: the statements Fonrex has checked (the SEC or ESEF filing first, then Yahoo for the same year and currency) and your stored prices.
+
+The helper runs in a notebook, wherever FinanceToolkit runs. It reads the **HTTP API** of your instance with a **read-only key**, never the database (the notebook is not on the server), and calls only routes that write nothing. Neither the helper nor FinanceToolkit is in the API image: FinanceToolkit is not a dependency of Fonrex.
+
+:::tip Fonrex computes the same figures
+`GET /ratios/{ticker}` and `GET /scores/{ticker}` give the ratios and the Piotroski, Altman, Beneish and Ohlson scores computed in Fonrex, with the source and the reason of every `null` (see [Ratios and scores](../api-reference/ratios-scores.md)). Use FinanceToolkit for its other models, or to work in its frames.
+:::
+
+## Set-up
+
+In the notebook's environment:
+
+```bash
+pip install financetoolkit httpx pandas
+```
+
+Copy `integrations/financetoolkit/fonrex_financetoolkit.py` of the Fonrex repository next to the notebook. It needs pandas only, and you pass it the HTTP client. Then give the notebook a read-only key (`FONREX_READ_ONLY_API_KEYS` in `.env`, see [Configuration](../getting-started/configuration.md)).
+
+The helper reads the prices already stored and fetches none. Ingest the daily prices of each listing beforehand, with a full-access key:
+
+```bash
+curl -X POST -H "Authorization: Bearer <full-access key>" \
+  "http://localhost:5000/historical/ingest?ticker=AAPL&resolution=1D"
+```
+
+## Use
+
+```python
+import httpx
+from financetoolkit import Toolkit
+from fonrex_financetoolkit import fetch_inputs
+
+headers = {"Authorization": "Bearer <read-only key>"}
+with httpx.Client(base_url="http://localhost:5000", headers=headers, timeout=60) as client:
+    inputs = fetch_inputs(client, ["AAPL", "MSFT"], years=10)
+
+for warning in inputs.warnings:
+    print(warning)
+
+toolkit = Toolkit(**inputs.toolkit_kwargs())
+toolkit.ratios.collect_profitability_ratios()
+toolkit.models.get_altman_z_score()
+```
+
+`listings` chooses one listing of a ticker shared by several, as the routes of Fonrex do: `fetch_inputs(client, ["AIR"], listings={"AIR": {"exchange": "XPAR"}})`.
+
+**Read `inputs.warnings` before using the figures.** They name the lines Fonrex derived rather than read from a filing (income before tax, total debt, total liabilities…), the lines read from another concept than the year before, statements that change currency over the years, a bank or an insurer, a listing and statements in two currencies, and the lines written as 0 (below).
+
+## What the helper reads
+
+| Route | What for |
+|---|---|
+| `GET /statements/{ticker}?years=…` | The annual lines the ratios and scores of Fonrex read, each with its source ([reference](../api-reference/ratios-scores.md#get-statementsticker)) |
+| `GET /ticker/{symbol}/history?interval=1D` | The daily prices stored for the listing |
+
+It never calls `GET /eod/{ticker}`: that route ingests a listing it holds nothing of, which is a write and a provider request, even with a read-only key.
+
+## Conventions
+
+- **Names.** Each line is written under FinanceToolkit's normalized names (`total_equity` becomes both `Total Shareholder Equity` and `Total Equity`), so no `format_location` is needed. The full map is `LINE_NAMES` in the helper.
+- **Signs.** Capital expenditure, dividends paid and shares repurchased are negative, as in the statements FinanceToolkit downloads. Interest expense and D&A stay positive. Fonrex itself serves them all as positive amounts.
+- **Computed lines.** Cost of goods sold, EBIT, EBITDA, free cash flow, net debt, cash and short-term investments, goodwill and intangibles are computed the way Fonrex does, and only when every line they need is there. A line Fonrex does not have is left out, never set to zero, with these exceptions:
+  - short-term investments that are not published count as zero in the net debt, as in Fonrex's own ratios;
+  - `Preferred Stock`, and `Minority Interest` when not published, are written as **0**, the years named in `warnings`. Fonrex's own enterprise value and P/B leave the preferred stock out and add minority interests only when published; FinanceToolkit computes neither ratio without these lines. For an issuer with preferred shares, or unpublished minority interests, those figures are off by them.
+- **Periods.** The columns are the fiscal year ends. FinanceToolkit labels each with the calendar year most of the fiscal year falls in, and values its market ratios at the price of that calendar year end; Fonrex uses the price of the fiscal year end. For an issuer whose fiscal year does not end in December, the valuation ratios differ. `toolkit_kwargs()` sets `start_date` to the start of the earliest fiscal year read (FinanceToolkit keeps five years by default).
+- **Currencies.** Prices quoted in pence (`GBX`), `ZAC` or `ILA` are divided into the major unit. Prices and statements in two currencies are not converted, and a warning says so.
+- **A ticker the instance has nothing of.** A ticker without stored statements (`/statements` answers 404) is left out; a ticker without stored prices gets empty prices (NaN) rather than none, because FinanceToolkit downloads the prices of every ticker from Yahoo when one is missing. `warnings` says which.
+
+## What still reaches the network
+
+`toolkit_kwargs()` passes `api_key=""`, `use_cached_data=False` and `benchmark_ticker=None`: FinanceToolkit has no Financial Modeling Prep plan, writes no cache and downloads no benchmark, and creating the `Toolkit` asks nothing.
+
+But the first figure that reads the prices (a market capitalization, a P/E, an Altman Z, a risk or performance figure) makes FinanceToolkit **download the US Treasury yields from Yahoo Finance**, even with the prices supplied. Offline, the download fails quietly: the market figures are still computed, but the Sharpe ratio and the other figures on a risk-free rate are not (its message then says `'Adj Close' is missing`, which is not the cause). Whatever the listing's currency, that rate is the US one: `GET /risk/{ticker}` gives a Sharpe ratio on the short-term rate of the listing's own currency (see [Risk metrics](../api-reference/risk.md)).
+
+## What FinanceToolkit cannot compute from these statements
+
+FinanceToolkit logs that a line is missing and gives no figure, rather than a wrong one:
+
+| FinanceToolkit figure | Line it needs | From Fonrex |
+|---|---|---|
+| Piotroski F-score | `Common Stock Issued` | `GET /scores/{ticker}` (share criterion on the share count) |
+| Dividend yield | `Dividends` per share in the prices | `GET /ratios/{ticker}` (`dividend_yield`, from the cash flow statement) |
+| Return on tangible assets, asset coverage | `Goodwill`, when the company publishes none | — |
+| Cash tax rate, interest paid ratios, funds from operations to debt, operating profitability | `Income Taxes Paid`, `Interest Paid`, `Stock Based Compensation`, `Deferred Tax Liabilities`, `Prepaids` | — |
+
+`collect_valuation_ratios()` fails as a whole on its dividend yield: call its ratios one by one (`toolkit.ratios.get_price_to_book_ratio()`, `get_enterprise_value()`, `get_ev_to_ebitda_ratio()`, `get_price_to_earnings_ratio()`).
+
+## Differences from the figures of Fonrex
+
+On the same statements, the shared figures match within 1e-12. The differences come from FinanceToolkit's conventions, not from the data: the share price of the calendar year end, the dividend yield, the net debt (Fonrex also subtracts the short-term investments), Piotroski's share criterion, and Ohlson's size term (Fonrex: in US dollars, deflated by the US GNP price-level index).
+
+Read on an instance with FinanceToolkit 2.3.4 (December 2026): Apple's net margin, ROE, ROA, current ratio and debt to equity of fiscal years 2024 to 2026 were those of `GET /ratios/AAPL`; its P/E differed by the price date only (34.22 at the fiscal year end of 2025, 36.42 at the calendar year end).
 
 
 
@@ -1927,10 +2051,12 @@ Every route except `/health`, `/docs`, `/redoc`, `/openapi.json`, `/widgets.json
 | `routers/` | HTTP adapters, one module per feature |
 | `use_cases/` | Application logic of fundamentals, specialised providers and realtime, behind ports |
 | `historical/`, `technical/`, `news/`, `valuation/`, `factors/`, `risk/`, `monitoring/`, `macro/` | Feature services |
+| `ratios/`, `scores/` | Ratio and score engines in `Decimal`, without input or output; `valuation/ratios_service.py` reads the statements and prices they need |
 | `database/`, `cache/` | SQLAlchemy repositories, Redis |
 | `financials/providers/`, `news/providers/` | Providers, all built on `BaseFinancialProvider` |
 | `realtime/` | Realtime worker and WebSocket connection manager |
 | `integrations/openbb/` | OpenBB widgets, dashboards and adapters |
+| `integrations/financetoolkit/` | Client-side helper feeding FinanceToolkit from the HTTP API (not in the API image) |
 | `zipline_bundle/` | Zipline data bundle (not imported by the API) |
 
 The repository's `ARCHITECTURE.md` is the detailed reference: module map, every route, every migration, known limits.
@@ -2157,7 +2283,7 @@ Figures an earlier refresh already replaced by `NULL` cannot be rebuilt from Yah
 |---|---|
 | `news_articles` | Unique on `url`; indexes for the feed and the statistics. Old articles are not purged automatically |
 | `macro_rates_cache` | Series read from FRED and the ECB (`source`), unique on `(series_id, observation_date)` |
-| `macro_observations` | Eurostat indicators, the monthly 3-month rates and 10-year government bond yields of the OECD (source `oecd`, indicators `rate_3m` and `rate_10y`) and the monthly SONIA of the Bank of England (source `boe`, indicator `rate_on`, `geo` `GBR`): one value per `(source, indicator, geo, period)`; a period is dated by its first day and a revision replaces its value; `status` keeps the flag of the source (`e` for an estimate) |
+| `macro_observations` | Eurostat indicators, the monthly 3-month rates and 10-year government bond yields of the OECD (source `oecd`, indicators `rate_3m` and `rate_10y`) the monthly SONIA of the Bank of England (source `boe`, indicator `rate_on`, `geo` `GBR`) and the annual US GNP price-level index of FRED (source `fred`, indicator `gnp_deflator`, `geo` `USA`, frequency `annual`, unit `index`; the size term of the Ohlson score): one value per `(source, indicator, geo, period)`; a period is dated by its first day and a revision replaces its value; `status` keeps the flag of the source (`e` for an estimate) |
 | `macro_series_loads` | One row per series (indicator and country): when it was last read, first and last period, last update announced by the source |
 | `yield_curve_points` | Daily yield curves of the US Treasury (nominal since 1990, real since 2003): one rate per `(source, curve, rate_date, tenor)`, as a ratio (a real yield may be negative); `tenor_months` sorts a curve; a maturity not published on a day has no row |
 | `yield_curve_loads` | One row per year of a curve: when it was last read, number of days, first and last day. A past year read after its end is not read again |
@@ -2447,6 +2573,7 @@ Optional settings, only needed if a website changes its public keys: `BARRONS_TO
 | `Treasury` | home.treasury.gov, daily par yield curves | `/macro/treasury/curve`, `/macro/treasury/series`, and the US risk-free rate of the DCF when FRED gives none |
 | `OECD` | sdmx.oecd.org, monthly 3-month interbank rates and 10-year government bond yields of every country (free, no key) | The risk-free rate of `/risk/{ticker}` outside the dollar and the pound, and the 10-year rate of the DCF for the currencies without another source |
 | `BankOfEngland` | Bank of England database, monthly mean of SONIA (free, no key) | The risk-free rate of the pound in `/risk/{ticker}` (the OECD stopped its 3-month rate of the United Kingdom in 2026) |
+| `FRED` | fred.stlouisfed.org, graph download in CSV: the annual US GNP price-level index (`A001RD3A086NBEA`, from 1929; free, no key) | The size term of Ohlson's O-score in `/scores/{ticker}` |
 | `CFTC` | cftc.gov, weekly Commitments of Traders reports (Legacy, TFF, Disaggregated) | `/cot/markets`, `/cot/positions`, `/cot/signals`, `/cot/extremes` |
 | `ESEF` | filings.xbrl.org (ESEF annual reports of European listed companies) and GLEIF (LEI of an ISIN) | `/esef/{ticker}/statements`, `/esef/{ticker}/check`, `/esef/{ticker}/filings` |
 
@@ -2961,7 +3088,7 @@ Every variable of `.env.example` is read by the code (`tests/test_env_settings.p
 
 | Variable | Default | When |
 |---|---|---|
-| `FRED_API_KEY` | *(empty)* | US risk-free rate of the DCF from FRED; without it, the 10-year rate of the Treasury yield curve is used (no key). The ECB, the OECD and the Bank of England need no key either |
+| `FRED_API_KEY` | *(empty)* | US risk-free rate of the DCF from FRED; without it, the 10-year rate of the Treasury yield curve is used (no key). The ECB, the OECD, the Bank of England and the US price-level index of FRED (`FRED_REFRESH_HOURS`) need no key either |
 | `FONREX_PROXY_URL`, `FONREX_PROXY_PROVIDERS` | *(empty)* | Websites refusing your server's IP |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | Fewer simultaneous requests per website |
 | `OPENBB_ALLOWED_ORIGIN` | `https://pro.openbb.co` | Another OpenBB origin (CORS) |
@@ -3378,6 +3505,17 @@ description: "Project history, feature additions, schema migrations, and version
 - **A refresh no longer erases stored figures**: only the lines Yahoo gives are written, and an empty period creates no row. A one-off SQL step deletes the empty rows older versions created: see [Data model](../architecture/data-model.md#after-the-upgrade-to-migration-030).
 - **Analyst ratings** store the mean and median targets (the share price was stored as the mean), the number of analysts and the votes of the current month; an unknown value is `NULL`, not 0.
 - **The enrichment stores the profile** of the instrument (sector, industry, summary, website), also with `import_assets.py --enrich-only`. Yahoo's sector and industry are no longer copied into the `gic_*` columns. Yahoo's info is read once per enrichment.
+
+### Ratios and scores
+- **`GET /ratios/{ticker}`**: the financial ratios of a listing by fiscal year — profitability, liquidity, efficiency, solvency, and valuation at the share price of each fiscal year end. **`GET /scores/{ticker}`**: the Piotroski F-score, Altman Z'' and original Z, Beneish M-score and Ohlson O-score, each with its components. See [Ratios and scores](../api-reference/ratios-scores.md).
+- **The filing first**: a fiscal year reads the SEC or ESEF filing, then Yahoo for the same year and currency only. Each figure names its sources, the lines derived (income before tax, total liabilities, total debt, SG&A of a filing) and says when two sources meet in it; a figure that cannot be measured is `null` with a reason from a closed list. Computed in Fonrex (`Decimal`), with no new dependency.
+- **Ohlson's size term as Ohlson defines it**: total assets in US dollars over the US GNP price-level index (1968 = 100), read from FRED without key. New provider **FRED**, new settings `FRED_REFRESH_HOURS` and `FRED_RETRY_MINUTES`, `scripts/load_short_rates.py --source fred`.
+- **The SEC statements read more lines**: the narrower US GAAP concepts of payables, receivables, debt and repurchases, and the parts of the debt, leases, liabilities and SG&A a filing publishes. Read the companies again once with `scripts/load_sec.py --force`.
+- Two **OpenBB widgets** (32 in all): *Fonrex Ratios* and *Fonrex Scores*, in the *Factors* tab of the EU Markets app. Two **Google Sheets** formulas: `=FONREX_RATIO(ticker, ratio, year)` and `=FONREX_SCORE(ticker, score, year)`.
+
+### FinanceToolkit
+- **`GET /statements/{ticker}`**: the statement lines the ratios and scores read, each with its source, concept and derived flag, the concepts changed from the year before, and whether the company is a bank or an insurer. Not cached.
+- **FinanceToolkit fed from your instance**: `integrations/financetoolkit/fonrex_financetoolkit.py` builds the inputs of FinanceToolkit's `Toolkit` from `/statements` and the stored prices, with a read-only key. FinanceToolkit is not a dependency of Fonrex. See the [FinanceToolkit guide](../guides/financetoolkit.md).
 
 ### Development
 - `make fast`: lint, typing (mypy in strict mode on the typed boundaries), migrations and the guard tests. `make ci` runs the TimescaleDB tests by itself when Docker is running. `make clean` works with GNU `find`.

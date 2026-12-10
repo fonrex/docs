@@ -26,7 +26,7 @@ A read-only key (`FONREX_READ_ONLY_API_KEYS`) is enough for every widget. CORS a
 
 ## Discovery files
 
-- `GET /widgets.json` — the 30 widgets: for each one, its name, category, type, route and parameters (`integrations/openbb/widgets.json`).
+- `GET /widgets.json` — the 32 widgets: for each one, its name, category, type, route and parameters (`integrations/openbb/widgets.json`).
 - `GET /apps.json` — two pre-assembled dashboards, **Fonrex — EU Markets** and **Fonrex — Screener & Macro** (`integrations/openbb/apps.json`).
 
 ## Routes
@@ -58,6 +58,8 @@ A read-only key (`FONREX_READ_ONLY_API_KEYS`) is enough for every widget. CORS a
 | `fonrex_factor_exposure` | table | `GET /openbb/factors/exposure/{ticker}` | `/factors/exposure/{ticker}` |
 | `fonrex_factor_returns` | chart | `GET /openbb/factors/{dataset}/chart` | `/factors/{dataset}` |
 | `fonrex_risk` | table | `GET /openbb/risk/{ticker}` (`years` 3 and `confidence` 0.95 by default) | `/risk/{ticker}` |
+| `fonrex_ratios` | table | `GET /openbb/ratios/{ticker}` (`years` 5 by default) | `/ratios/{ticker}` |
+| `fonrex_scores` | table | `GET /openbb/scores/{ticker}` (`years` 5 by default) | `/scores/{ticker}` |
 | `fonrex_macro_indicator_chart` | chart | `GET /openbb/macro/indicators/{indicator}/chart` (`geo` EA,DE,FR,IT,ES and 10 years by default) | `/macro/indicators/{indicator}` |
 | `fonrex_treasury_curve` | chart | `GET /openbb/macro/treasury/curve/chart` (`curve` nominal, `compare` 1M,1Y by default) | `/macro/treasury/curve` |
 | `fonrex_treasury_spread` | chart | `GET /openbb/macro/treasury/series/chart` (`tenor` 10Y-2Y and 10 years by default) | `/macro/treasury/series` |
@@ -71,6 +73,8 @@ Each route takes the parameters of the route it adapts (see the corresponding AP
 The factor exposure widget takes `model` (`ff3`, `ff5`, `carhart`), `frequency` and `window`. Its rows give the annualised alpha, one beta per factor with its standard error and t-stat, the R², the adjusted R², the annualised residual volatility and the periods, then the currency the prices were converted from and the warnings. The factor returns widget draws the cumulative returns of each factor of a dataset (`RF` left out), in US dollars, over the last 10 years unless `start` is given. See [Fama/French factors](./factors.md).
 
 The risk widget takes `years` (1 to 10) and `confidence` (95 % or 99 %). Its rows give the period and the number of returns, the annualised return and volatility, the maximum drawdown with its peak, trough and recovery, the historical and Gaussian VaR and CVaR, Calmar, Sharpe and Sortino, and the risk-free rate used with its source — or why there is none. Returns, losses and rates are shown as percentages. See [Risk metrics](./risk.md).
+
+The ratios widget gives one column per fiscal year (`years`, 1 to 10), most recent first: margins, ROA, ROE, ROIC, effective tax rate, liquidity, turnovers and days, solvency, and valuation at the share price of each year end. Ratios are shown as percentages, days to one decimal; the note of the latest year says why a ratio is empty, which of its lines are derived, or that two sources meet in it. The scores widget gives the Piotroski F-score, Altman Z'' and original Z, Beneish M-score and Ohlson O-score by fiscal year, each followed by its components, with the zone (or Ohlson's probability) and why a score is empty. See [Ratios and scores](./ratios-scores.md).
 
 `GET /openbb/quote/{ticker}` never starts a realtime stream: the quote is real time once the ticker is subscribed with `POST /realtime/subscribe`, and the delayed Yahoo Finance price otherwise.
 

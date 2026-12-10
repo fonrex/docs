@@ -85,10 +85,12 @@ Every route except `/health`, `/docs`, `/redoc`, `/openapi.json`, `/widgets.json
 | `routers/` | HTTP adapters, one module per feature |
 | `use_cases/` | Application logic of fundamentals, specialised providers and realtime, behind ports |
 | `historical/`, `technical/`, `news/`, `valuation/`, `factors/`, `risk/`, `monitoring/`, `macro/` | Feature services |
+| `ratios/`, `scores/` | Ratio and score engines in `Decimal`, without input or output; `valuation/ratios_service.py` reads the statements and prices they need |
 | `database/`, `cache/` | SQLAlchemy repositories, Redis |
 | `financials/providers/`, `news/providers/` | Providers, all built on `BaseFinancialProvider` |
 | `realtime/` | Realtime worker and WebSocket connection manager |
 | `integrations/openbb/` | OpenBB widgets, dashboards and adapters |
+| `integrations/financetoolkit/` | Client-side helper feeding FinanceToolkit from the HTTP API (not in the API image) |
 | `zipline_bundle/` | Zipline data bundle (not imported by the API) |
 
 The repository's `ARCHITECTURE.md` is the detailed reference: module map, every route, every migration, known limits.
