@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
         'api-reference/valuation-dcf',
         'api-reference/factors',
         'api-reference/risk',
+        'api-reference/ratios-scores',
         'api-reference/macro-indicators',
         'api-reference/treasury-curves',
         'api-reference/cot',
@@ -60,6 +61,7 @@ const sidebars: SidebarsConfig = {
         'guides/adding-providers',
         'guides/google-sheets-connector',
         'guides/openbb-workspace',
+        'guides/financetoolkit',
       ],
     },
     {

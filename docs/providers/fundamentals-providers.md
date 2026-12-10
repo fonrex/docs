@@ -55,6 +55,7 @@ Optional settings, only needed if a website changes its public keys: `BARRONS_TO
 | `Treasury` | home.treasury.gov, daily par yield curves | `/macro/treasury/curve`, `/macro/treasury/series`, and the US risk-free rate of the DCF when FRED gives none |
 | `OECD` | sdmx.oecd.org, monthly 3-month interbank rates and 10-year government bond yields of every country (free, no key) | The risk-free rate of `/risk/{ticker}` outside the dollar and the pound, and the 10-year rate of the DCF for the currencies without another source |
 | `BankOfEngland` | Bank of England database, monthly mean of SONIA (free, no key) | The risk-free rate of the pound in `/risk/{ticker}` (the OECD stopped its 3-month rate of the United Kingdom in 2026) |
+| `FRED` | fred.stlouisfed.org, graph download in CSV: the annual US GNP price-level index (`A001RD3A086NBEA`, from 1929; free, no key) | The size term of Ohlson's O-score in `/scores/{ticker}` |
 | `CFTC` | cftc.gov, weekly Commitments of Traders reports (Legacy, TFF, Disaggregated) | `/cot/markets`, `/cot/positions`, `/cot/signals`, `/cot/extremes` |
 | `ESEF` | filings.xbrl.org (ESEF annual reports of European listed companies) and GLEIF (LEI of an ISIN) | `/esef/{ticker}/statements`, `/esef/{ticker}/check`, `/esef/{ticker}/filings` |
 

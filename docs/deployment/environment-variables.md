@@ -40,7 +40,7 @@ Every variable of `.env.example` is read by the code (`tests/test_env_settings.p
 
 | Variable | Default | When |
 |---|---|---|
-| `FRED_API_KEY` | *(empty)* | US risk-free rate of the DCF from FRED; without it, the 10-year rate of the Treasury yield curve is used (no key). The ECB, the OECD and the Bank of England need no key either |
+| `FRED_API_KEY` | *(empty)* | US risk-free rate of the DCF from FRED; without it, the 10-year rate of the Treasury yield curve is used (no key). The ECB, the OECD, the Bank of England and the US price-level index of FRED (`FRED_REFRESH_HOURS`) need no key either |
 | `FONREX_PROXY_URL`, `FONREX_PROXY_PROVIDERS` | *(empty)* | Websites refusing your server's IP |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | Fewer simultaneous requests per website |
 | `OPENBB_ALLOWED_ORIGIN` | `https://pro.openbb.co` | Another OpenBB origin (CORS) |

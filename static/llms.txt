@@ -33,6 +33,7 @@
 - [DCF Valuation API Reference](https://docs.fonrex.io/docs/api-reference/valuation-dcf): Intrinsic value with three DCF models, dynamic WACC, model comparison, sensitivity matrix and macro rates
 - [Fama/French Factors API Reference](https://docs.fonrex.io/docs/api-reference/factors): Factor returns of the Kenneth French Data Library, factor exposure of a listing, and the ECB exchange rates used to compare it in US dollars
 - [Risk Metrics API Reference](https://docs.fonrex.io/docs/api-reference/risk): Volatility, drawdown, value at risk, Calmar, Sharpe and Sortino of a listing, measured on its stored daily prices with the short-term rate of its currency
+- [Ratios and Scores API Reference](https://docs.fonrex.io/docs/api-reference/ratios-scores): Financial ratios, Piotroski, Altman, Beneish and Ohlson scores of a listing by fiscal year, and the statement lines they read, each with its source
 - [Macro Indicators API Reference (Eurostat)](https://docs.fonrex.io/docs/api-reference/macro-indicators): Inflation, unemployment, GDP growth and business surveys of the euro area and of each EU country, read from Eurostat and kept period by period
 - [US Treasury Yield Curves API Reference](https://docs.fonrex.io/docs/api-reference/treasury-curves): The daily yield curves of the US Treasury, nominal since 1990 and real (TIPS) since 2003: the curve of a day, maturities and spreads over time, breakeven inflation
 - [Commitments of Traders API Reference](https://docs.fonrex.io/docs/api-reference/cot): The weekly Commitments of Traders reports of the CFTC: positions of speculators and hedgers in the US futures markets (indices, rates, currencies, commodities), net position, COT index
@@ -53,6 +54,7 @@
 - [Guide: Adding a Fundamentals Provider](https://docs.fonrex.io/docs/guides/adding-providers): Every step a new fundamentals provider needs: code, registration, units, canary, tests and coverage floor
 - [Google Sheets Connector](https://docs.fonrex.io/docs/guides/google-sheets-connector): Fill a Google Sheets template with fundamentals, DCF valuations and indicators from your own Fonrex instance
 - [Connecting Fonrex to OpenBB Workspace](https://docs.fonrex.io/docs/guides/openbb-workspace): Connect your self-hosted Fonrex instance to OpenBB Workspace widgets and dashboards
+- [FinanceToolkit from Your Instance](https://docs.fonrex.io/docs/guides/financetoolkit): Feed FinanceToolkit in a notebook with the statements and prices of your Fonrex instance, read through the HTTP API with a read-only key
 
 ## Architecture
 

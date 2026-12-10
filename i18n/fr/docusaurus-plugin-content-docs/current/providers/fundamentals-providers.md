@@ -55,6 +55,7 @@ Réglages facultatifs, utiles seulement si un site change ses clés publiques : 
 | `Treasury` | home.treasury.gov, courbes de taux « par » quotidiennes | `/macro/treasury/curve`, `/macro/treasury/series`, et le taux sans risque américain du DCF quand FRED n'en donne pas |
 | `OECD` | sdmx.oecd.org, taux interbancaires à 3 mois et rendements des obligations d'État à 10 ans mensuels de tous les pays (gratuit, sans clé) | Le taux sans risque de `/risk/{ticker}` hors dollar et livre, et le taux à 10 ans du DCF pour les devises sans autre source |
 | `BankOfEngland` | Base de données de la Banque d'Angleterre, moyenne mensuelle du SONIA (gratuit, sans clé) | Le taux sans risque de la livre dans `/risk/{ticker}` (l'OCDE a arrêté son taux à 3 mois du Royaume-Uni en 2026) |
+| `FRED` | fred.stlouisfed.org, téléchargement CSV des graphiques : l'indice annuel des prix du PNB américain (`A001RD3A086NBEA`, depuis 1929 ; gratuit, sans clé) | Le terme de taille de l'O-score d'Ohlson dans `/scores/{ticker}` |
 | `CFTC` | cftc.gov, rapports hebdomadaires Commitments of Traders (Legacy, TFF, Disaggregated) | `/cot/markets`, `/cot/positions`, `/cot/signals`, `/cot/extremes` |
 | `ESEF` | filings.xbrl.org (rapports annuels ESEF des sociétés cotées européennes) et GLEIF (LEI d'un ISIN) | `/esef/{ticker}/statements`, `/esef/{ticker}/check`, `/esef/{ticker}/filings` |
 

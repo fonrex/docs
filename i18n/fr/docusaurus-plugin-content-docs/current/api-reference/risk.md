@@ -97,7 +97,7 @@ Les taux de l'OCDE et de la Banque d'Angleterre sont stockés dans `macro_observ
 
 ```bash
 docker compose exec fonrex-api python scripts/load_short_rates.py                 # tout l'historique la première fois, puis les 24 derniers mois
-docker compose exec fonrex-api python scripts/load_short_rates.py --source boe     # une seule source : oecd, oecd_10y ou boe
+docker compose exec fonrex-api python scripts/load_short_rates.py --source boe     # une seule source : oecd, oecd_10y, boe ou fred (l'indice des prix du score d'Ohlson)
 docker compose exec fonrex-api python scripts/load_short_rates.py --force          # même lus récemment
 ```
 

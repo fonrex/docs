@@ -40,7 +40,7 @@ Chaque variable de `.env.example` est lue par le code (`tests/test_env_settings.
 
 | Variable | Défaut | Quand |
 |---|---|---|
-| `FRED_API_KEY` | *(vide)* | Taux sans risque américain du DCF issu de FRED ; sans elle, le taux à 10 ans de la courbe du Trésor est utilisé (sans clé). La BCE, l'OCDE et la Banque d'Angleterre n'ont pas besoin de clé non plus |
+| `FRED_API_KEY` | *(vide)* | Taux sans risque américain du DCF issu de FRED ; sans elle, le taux à 10 ans de la courbe du Trésor est utilisé (sans clé). La BCE, l'OCDE, la Banque d'Angleterre et l'indice des prix américain de FRED (`FRED_REFRESH_HOURS`) n'ont pas besoin de clé non plus |
 | `FONREX_PROXY_URL`, `FONREX_PROXY_PROVIDERS` | *(vide)* | Sites qui refusent l'IP de votre serveur |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | Moins de requêtes simultanées par site |
 | `OPENBB_ALLOWED_ORIGIN` | `https://pro.openbb.co` | Une autre origine OpenBB (CORS) |

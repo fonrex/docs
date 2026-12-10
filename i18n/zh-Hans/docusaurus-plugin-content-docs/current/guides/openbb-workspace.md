@@ -18,7 +18,7 @@ description: "将您自托管的 Fonrex 实例连接到 OpenBB Workspace 的小�
 
 1. 在 OpenBB Workspace 中，右键单击仪表板并选择 **Add data**（或打开后端连接）。
 2. 输入您实例的 URL，例如 `http://localhost:5000` 或 `https://myfonrex.share.zrok.io`。
-3. OpenBB 读取 `/widgets.json` 并列出 30 个小组件。该文件和 `/apps.json` 无需密钥即可响应。
+3. OpenBB 读取 `/widgets.json` 并列出 32 个小组件。该文件和 `/apps.json` 无需密钥即可响应。
 
 ## 第 2 步 — 添加密钥
 
@@ -39,7 +39,7 @@ description: "将您自托管的 Fonrex 实例连接到 OpenBB Workspace 的小�
 - *Technical*：技术图表和多指标图表
 - *News*：该 ticker 的新闻和全局资讯流
 - *Watchlist*：批量报价
-- *Factors*：该代码对 Fama/French 5 因子的暴露、欧洲因子的收益，以及该代码的风险（3 年，95 % VaR）
+- *Factors*：该代码对 Fama/French 5 因子的暴露、欧洲因子的收益，该代码的风险（3 年，95 % VaR），以及其比率与评分（5 个财年）
 
 **Fonrex — Screener & Macro** — 发现：
 - *Screener*：技术筛选器（例如 RSI < 30）
@@ -60,6 +60,8 @@ description: "将您自托管的 Fonrex 实例连接到 OpenBB Workspace 的小�
 | `fonrex_insider_transactions` | Fonrex Insider Transactions | Fundamentals | table |
 | `fonrex_sec_check` | Fonrex SEC Check | Fundamentals | table |
 | `fonrex_esef_check` | Fonrex ESEF Check | Fundamentals | table |
+| `fonrex_ratios` | Fonrex Ratios | Fundamentals | table |
+| `fonrex_scores` | Fonrex Scores | Fundamentals | table |
 | `fonrex_etf_details` | Fonrex ETF Details | Fundamentals | table |
 | `fonrex_eod` | Fonrex EOD History | Historical | chart |
 | `fonrex_history` | Fonrex OHLCV History | Historical | chart |
@@ -95,6 +97,7 @@ description: "将您自托管的 Fonrex 实例连接到 OpenBB Workspace 的小�
 - **DCF** 需要该 ticker 的深度基本面数据：请先打开深度基本面小组件。
 - **因子暴露**需要该代码的日度价格（`POST /historical/ingest`，或先打开 EOD 小组件）；因子文件和欧洲央行汇率会在首次使用时下载。
 - **风险**同样需要该代码的日度价格。Sharpe 和 Sortino 使用其货币的短期利率（美国国债、SONIA、OECD）；没有利率时，小组件会说明原因。请参阅[风险指标](../api-reference/risk.md)。
+- **比率与评分**需要公司的年度财务报表（带 `refresh=true` 的 `/fundamental/deep`，或读取其 SEC 或 ESEF 申报），估值比率还需要日线价格。当某个组成项无法计算，或公司为银行或保险公司时，评分为空。请参阅[比率与评分](../api-reference/ratios-scores.md)。
 
 ## 故障排查
 
