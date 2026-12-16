@@ -105,12 +105,14 @@ Then add tickers in column A of the **Watchlist** sheet (from row 2: `AAPL`, `AI
 | `=FONREX_INTRINSIC_VALUE("AIR.PA")` | DCF consensus value |
 | `=FONREX_RSI("AAPL")` | 14-period RSI |
 | `=FONREX_RISK("AIR.PA", "sharpe", 3)` | One risk metric over the last 3 years of daily prices stored (1 to 10): `volatility` (default), `return`, `max_drawdown`, `calmar`, `var`, `cvar` (historical, 95 %), `sharpe`, `sortino` or `risk_free_rate`. A ratio (0.2 = 20 %), losses negative; `N/A` and the reason when Sharpe or Sortino has no rate |
+| `=FONREX_RATIO("AIR.PA", "roe", 2025)` | One financial ratio of the fiscal year ending in 2025 (the latest when the year is left out): margins, returns and yields as fractions (0.2 = 20 %), turnovers and coverages as multiples, `dso`, `dio`, `dpo` and `cash_conversion_cycle` in days (e.g. `gross_margin`, `net_margin`, `roe`, `roic`, `current_ratio`, `debt_to_equity`, `interest_coverage`, `pe`, `ev_ebitda`, `fcf_yield`). `N/A` and the reason when it cannot be measured |
+| `=FONREX_SCORE("AIR.PA", "piotroski", 2025)` | One score of the fiscal year: `piotroski` (default, 0 to 9), `altman` (Z''), `altman_original` (Z of 1968, on the market value), `beneish` or `ohlson`. `N/A` and the reason (a missing component, a bank or an insurer) |
 
 Google caches custom formulas for 30 minutes; use the **Refresh** menu items for fresh data.
 
 ## What the script calls
 
-Only `GET` requests, with `Authorization: Bearer <key>`, to your instance: `/fundamental/deep`, `/dcf/{ticker}` and `/technical/{ticker}/multi` for the menu refreshes, `/fundamental` for two of the formulas, and `/risk/{ticker}` for `FONREX_RISK` (it needs the daily prices of the ticker: ingest them first). The DCF needs the deep fundamentals of the ticker: refresh the *Fundamentals* sheet first.
+Only `GET` requests, with `Authorization: Bearer <key>`, to your instance: `/fundamental/deep`, `/dcf/{ticker}` and `/technical/{ticker}/multi` for the menu refreshes, `/fundamental` for two of the formulas, `/risk/{ticker}` for `FONREX_RISK` (it needs the daily prices of the ticker: ingest them first), and `/ratios/{ticker}` and `/scores/{ticker}` for `FONREX_RATIO` and `FONREX_SCORE` (they need the annual statements of the company, see [Ratios and scores](../api-reference/ratios-scores.md)). The DCF needs the deep fundamentals of the ticker: refresh the *Fundamentals* sheet first.
 
 ## Limitations
 

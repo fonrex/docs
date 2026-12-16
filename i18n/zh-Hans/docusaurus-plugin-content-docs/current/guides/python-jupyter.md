@@ -159,3 +159,4 @@ portfolio_returns = data.pct_change().dropna().sum(axis=1)
 - [历史价格 API](../api-reference/historical.md)
 - [采集历史数据](ingest-historical-data.md)
 - [量化与算法交易者路径](../pathways/quant-trader.md)
+- [用您的实例驱动 FinanceToolkit](financetoolkit.md)：基于您已存储的报表和价格使用其比率和模型

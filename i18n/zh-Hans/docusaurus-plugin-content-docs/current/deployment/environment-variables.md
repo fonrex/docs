@@ -40,7 +40,7 @@ description: "部署 Fonrex 时需要关注的配置项，以及 .env 如何传�
 
 | 变量 | 默认值 | 适用场景 |
 |---|---|---|
-| `FRED_API_KEY` | *（空）* | DCF 使用的来自 FRED 的美国无风险利率；没有密钥时使用美国国债收益率曲线的 10 年期利率（无需密钥）。ECB、OECD 和英格兰银行同样无需密钥 |
+| `FRED_API_KEY` | *（空）* | DCF 使用的来自 FRED 的美国无风险利率；没有密钥时使用美国国债收益率曲线的 10 年期利率（无需密钥）。ECB、OECD、英格兰银行以及 FRED 的美国价格水平指数（`FRED_REFRESH_HOURS`）同样无需密钥 |
 | `FONREX_PROXY_URL`, `FONREX_PROXY_PROVIDERS` | *（空）* | 网站拒绝你服务器的 IP |
 | `FONREX_PROVIDER_MAX_CONCURRENCY` | `4` | 减少对每个网站的并发请求数 |
 | `OPENBB_ALLOWED_ORIGIN` | `https://pro.openbb.co` | 使用其他 OpenBB 来源（CORS） |

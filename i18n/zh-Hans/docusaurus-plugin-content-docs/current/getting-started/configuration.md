@@ -88,6 +88,8 @@ Fonrex 从环境变量读取设置。将 `.env.example` 复制为 `.env` 并进�
 | `OECD_RETRY_MINUTES` | `15` | 读取失败后再次请求 OECD 前的分钟数；期间使用已存储的利率（1 到 1440） |
 | `BOE_REFRESH_HOURS` | `24` | 再次读取英格兰银行月度 SONIA（英镑利率，自 1997 年起；免费，无需密钥）前的小时数（1 到 720） |
 | `BOE_RETRY_MINUTES` | `15` | 读取失败后再次请求英格兰银行前的分钟数（1 到 1440） |
+| `FRED_REFRESH_HOURS` | `24` | `GET /scores` 和 `scripts/load_short_rates.py` 再次读取 FRED 美国 GNP 价格水平指数（年度，自 1929 年起；Ohlson O-score 的规模项；免费，无需密钥，并非 `FRED_API_KEY` 对应的 API）前的小时数；读取失败时保留已存储的指数（1 到 720） |
+| `FRED_RETRY_MINUTES` | `15` | 读取失败后再次向 FRED 请求该指数前的分钟数（1 到 1440） |
 | `COT_REFRESH_HOURS` | `24` | 再次读取交易商持仓报告当年数据前的小时数（1 到 720）；2016 年及以前的年份，以及在次年 1 月 15 日或之后读取过的更晚的过去年份，不再重新读取 |
 
 ## 因子与汇率 {#factors-and-exchange-rates}

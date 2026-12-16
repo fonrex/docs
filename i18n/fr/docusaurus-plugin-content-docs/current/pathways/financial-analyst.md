@@ -48,13 +48,22 @@ curl -s -X POST -H "X-API-KEY: $KEY" -H "Content-Type: application/json" \
 
 `GET /dcf` calcule le modèle FCF ; `/compare` et un `POST` qui demande plusieurs modèles pondèrent FCF, EPS et DDM 50/30/20. WACC issu du CAPM avec le taux à 10 ans de la devise des états financiers (FRED ou le Trésor pour l'USD, la BCE pour l'EUR, l'OCDE pour les autres devises qu'elle couvre). `wacc_params.cost_of_equity_model` (`ff3`, `ff5`, `carhart`) remplace le CAPM par un coût des fonds propres tiré des [facteurs Fama/French](../api-reference/factors.md). Voir [Valorisation et DCF](../api-reference/valuation-dcf.md).
 
+### Ratios et scores
+
+```bash
+curl -s -H "X-API-KEY: $KEY" "http://localhost:5000/ratios/AIR.PA?years=5"
+curl -s -H "X-API-KEY: $KEY" "http://localhost:5000/scores/AIR.PA?years=5"
+```
+
+Les ratios de chaque exercice (marges, rentabilités, liquidité, rotations, solvabilité, valorisation au cours de fin d'exercice) et les scores de Piotroski, Altman, Beneish et Ohlson avec leurs composantes, depuis le dépôt SEC ou ESEF d'abord, puis Yahoo. Un chiffre qui ne peut pas être mesuré vaut `null` avec sa raison. Voir [Ratios et scores](../api-reference/ratios-scores.md) ; pour travailler plutôt dans FinanceToolkit, voir le [guide FinanceToolkit](../guides/financetoolkit.md).
+
 ## 4. Google Sheets
 
-Le modèle rafraîchit les données fondamentales, le DCF et les indicateurs d'une liste de suivi, et propose `=FONREX_PE()`, `=FONREX_DIVIDEND_YIELD()`, `=FONREX_INTRINSIC_VALUE()`, `=FONREX_RSI()` et `=FONREX_RISK()`. Les serveurs de Google joignent votre instance via un tunnel. Voir le [guide Google Sheets](../guides/google-sheets-connector.md).
+Le modèle rafraîchit les données fondamentales, le DCF et les indicateurs d'une liste de suivi, et propose `=FONREX_PE()`, `=FONREX_DIVIDEND_YIELD()`, `=FONREX_INTRINSIC_VALUE()`, `=FONREX_RSI()`, `=FONREX_RISK()`, `=FONREX_RATIO()` et `=FONREX_SCORE()`. Les serveurs de Google joignent votre instance via un tunnel. Voir le [guide Google Sheets](../guides/google-sheets-connector.md).
 
 ## 5. OpenBB Workspace
 
-Ajoutez l'URL de votre instance comme source de données, avec votre clé dans l'en-tête `X-API-KEY` : 19 widgets et deux tableaux de bord (EU Markets, Screener & Macro). Voir le [guide OpenBB](../guides/openbb-workspace.md).
+Ajoutez l'URL de votre instance comme source de données, avec votre clé dans l'en-tête `X-API-KEY` : 32 widgets et deux tableaux de bord (EU Markets, Screener & Macro). Voir le [guide OpenBB](../guides/openbb-workspace.md).
 
 :::info
 Fonrex affiche des données financières brutes et des résultats analytiques. Il ne constitue pas un conseil en investissement.

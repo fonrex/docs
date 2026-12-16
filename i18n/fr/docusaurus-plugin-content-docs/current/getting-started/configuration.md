@@ -88,6 +88,8 @@ Les clients envoient une clé sous la forme `Authorization: Bearer <key>` ou `X-
 | `OECD_RETRY_MINUTES` | `15` | Minutes avant de redemander l'OCDE après une lecture ratée ; les taux stockés sont utilisés entre-temps (1 à 1440) |
 | `BOE_REFRESH_HOURS` | `24` | Heures avant que le SONIA mensuel de la Banque d'Angleterre (le taux de la livre, depuis 1997 ; gratuit, sans clé) soit relu (1 à 720) |
 | `BOE_RETRY_MINUTES` | `15` | Minutes avant de redemander la Banque d'Angleterre après une lecture ratée (1 à 1440) |
+| `FRED_REFRESH_HOURS` | `24` | Heures avant que l'indice des prix du PNB américain de FRED (annuel, depuis 1929 ; le terme de taille de l'O-score d'Ohlson ; gratuit, sans clé, pas l'API de `FRED_API_KEY`) soit relu par `GET /scores` et `scripts/load_short_rates.py` ; une lecture ratée garde l'indice stocké (1 à 720) |
+| `FRED_RETRY_MINUTES` | `15` | Minutes avant de redemander l'indice à FRED après une lecture ratée (1 à 1440) |
 | `COT_REFRESH_HOURS` | `24` | Heures avant que l'année en cours d'un rapport Commitments of Traders soit relue (1 à 720) ; les années jusqu'en 2016, et une année passée plus récente lue à partir du 15 janvier de l'année suivante, ne sont plus jamais relues |
 
 ## Facteurs et taux de change {#factors-and-exchange-rates}

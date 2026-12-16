@@ -97,7 +97,7 @@ OECD 和英格兰银行的利率存储在 `macro_observations` 中，当超过 `
 
 ```bash
 docker compose exec fonrex-api python scripts/load_short_rates.py                 # 第一次读取全部历史，之后读取最近 24 个月
-docker compose exec fonrex-api python scripts/load_short_rates.py --source boe     # 只读取一个来源：oecd、oecd_10y 或 boe
+docker compose exec fonrex-api python scripts/load_short_rates.py --source boe     # 只读取一个来源：oecd、oecd_10y、boe 或 fred（Ohlson 评分的价格水平指数）
 docker compose exec fonrex-api python scripts/load_short_rates.py --force          # 即使最近已读取
 ```
 

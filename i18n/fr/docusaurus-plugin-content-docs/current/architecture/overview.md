@@ -85,10 +85,12 @@ Toutes les routes sauf `/health`, `/docs`, `/redoc`, `/openapi.json`, `/widgets.
 | `routers/` | Adaptateurs HTTP, un module par fonctionnalité |
 | `use_cases/` | Logique applicative des fondamentaux, des fournisseurs spécialisés et du temps réel, derrière des ports |
 | `historical/`, `technical/`, `news/`, `valuation/`, `factors/`, `risk/`, `monitoring/`, `macro/` | Services fonctionnels |
+| `ratios/`, `scores/` | Moteurs de ratios et de scores en `Decimal`, sans entrée ni sortie ; `valuation/ratios_service.py` lit les états et les prix dont ils ont besoin |
 | `database/`, `cache/` | Dépôts SQLAlchemy, Redis |
 | `financials/providers/`, `news/providers/` | Fournisseurs, tous construits sur `BaseFinancialProvider` |
 | `realtime/` | Worker temps réel et gestionnaire de connexions WebSocket |
 | `integrations/openbb/` | Widgets, tableaux de bord et adaptateurs OpenBB |
+| `integrations/financetoolkit/` | Module côté client qui alimente FinanceToolkit depuis l'API HTTP (hors de l'image de l'API) |
 | `zipline_bundle/` | Bundle de données Zipline (non importé par l'API) |
 
 Le fichier `ARCHITECTURE.md` du dépôt est la référence détaillée : carte des modules, chaque route, chaque migration, limites connues.

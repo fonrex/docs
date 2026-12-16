@@ -102,6 +102,17 @@ description: "Project history, feature additions, schema migrations, and version
 - **Analyst ratings** store the mean and median targets (the share price was stored as the mean), the number of analysts and the votes of the current month; an unknown value is `NULL`, not 0.
 - **The enrichment stores the profile** of the instrument (sector, industry, summary, website), also with `import_assets.py --enrich-only`. Yahoo's sector and industry are no longer copied into the `gic_*` columns. Yahoo's info is read once per enrichment.
 
+### Ratios and scores
+- **`GET /ratios/{ticker}`**: the financial ratios of a listing by fiscal year — profitability, liquidity, efficiency, solvency, and valuation at the share price of each fiscal year end. **`GET /scores/{ticker}`**: the Piotroski F-score, Altman Z'' and original Z, Beneish M-score and Ohlson O-score, each with its components. See [Ratios and scores](../api-reference/ratios-scores.md).
+- **The filing first**: a fiscal year reads the SEC or ESEF filing, then Yahoo for the same year and currency only. Each figure names its sources, the lines derived (income before tax, total liabilities, total debt, SG&A of a filing) and says when two sources meet in it; a figure that cannot be measured is `null` with a reason from a closed list. Computed in Fonrex (`Decimal`), with no new dependency.
+- **Ohlson's size term as Ohlson defines it**: total assets in US dollars over the US GNP price-level index (1968 = 100), read from FRED without key. New provider **FRED**, new settings `FRED_REFRESH_HOURS` and `FRED_RETRY_MINUTES`, `scripts/load_short_rates.py --source fred`.
+- **The SEC statements read more lines**: the narrower US GAAP concepts of payables, receivables, debt and repurchases, and the parts of the debt, leases, liabilities and SG&A a filing publishes. Read the companies again once with `scripts/load_sec.py --force`.
+- Two **OpenBB widgets** (32 in all): *Fonrex Ratios* and *Fonrex Scores*, in the *Factors* tab of the EU Markets app. Two **Google Sheets** formulas: `=FONREX_RATIO(ticker, ratio, year)` and `=FONREX_SCORE(ticker, score, year)`.
+
+### FinanceToolkit
+- **`GET /statements/{ticker}`**: the statement lines the ratios and scores read, each with its source, concept and derived flag, the concepts changed from the year before, and whether the company is a bank or an insurer. Not cached.
+- **FinanceToolkit fed from your instance**: `integrations/financetoolkit/fonrex_financetoolkit.py` builds the inputs of FinanceToolkit's `Toolkit` from `/statements` and the stored prices, with a read-only key. FinanceToolkit is not a dependency of Fonrex. See the [FinanceToolkit guide](../guides/financetoolkit.md).
+
 ### Development
 - `make fast`: lint, typing (mypy in strict mode on the typed boundaries), migrations and the guard tests. `make ci` runs the TimescaleDB tests by itself when Docker is running. `make clean` works with GNU `find`.
 - Five new rules in `AGENTS.md` (20 to 24): guards never loosen, layers catch what they expect, one thread boundary, no deprecated calls, Alembic is the only schema authority. See [Architecture rules](architecture-rules.md).

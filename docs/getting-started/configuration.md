@@ -88,6 +88,8 @@ Clients send a key as `Authorization: Bearer <key>` or `X-API-KEY: <key>`. See [
 | `OECD_RETRY_MINUTES` | `15` | Minutes before the OECD is asked again after a failed reading; the stored rates are used meanwhile (1 to 1440) |
 | `BOE_REFRESH_HOURS` | `24` | Hours before the monthly SONIA of the Bank of England (the rate of the pound, since 1997; free, no key) is read again (1 to 720) |
 | `BOE_RETRY_MINUTES` | `15` | Minutes before the Bank of England is asked again after a failed reading (1 to 1440) |
+| `FRED_REFRESH_HOURS` | `24` | Hours before the US GNP price-level index of FRED (annual, from 1929; the size term of Ohlson's O-score; free, no key, not the API of `FRED_API_KEY`) is read again by `GET /scores` and `scripts/load_short_rates.py`; a failed reading keeps the stored index (1 to 720) |
+| `FRED_RETRY_MINUTES` | `15` | Minutes before FRED is asked again for the index after a failed reading (1 to 1440) |
 | `COT_REFRESH_HOURS` | `24` | Hours before the current year of a Commitments of Traders report is read again (1 to 720); the years up to 2016, and a later past year read from 15 January of the next year on, are never read again |
 
 ## Factors and exchange rates

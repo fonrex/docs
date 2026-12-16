@@ -159,3 +159,4 @@ Importez les cotations de l'étape 1, définissez `FONREX_API_KEY`, puis ouvrez 
 - [API des prix historiques](../api-reference/historical.md)
 - [Ingérer des données historiques](ingest-historical-data.md)
 - [Parcours Quant & Algo-Trader](../pathways/quant-trader.md)
+- [FinanceToolkit depuis votre instance](financetoolkit.md) : ses ratios et modèles sur vos états financiers et prix stockés

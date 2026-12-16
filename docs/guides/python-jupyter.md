@@ -159,3 +159,4 @@ Import the listings of step 1, set `FONREX_API_KEY`, then open the notebook in J
 - [Historical prices API](../api-reference/historical.md)
 - [Ingesting historical data](ingest-historical-data.md)
 - [Quant & Algo-Trader pathway](../pathways/quant-trader.md)
+- [FinanceToolkit from your instance](financetoolkit.md): its ratios and models on your stored statements and prices

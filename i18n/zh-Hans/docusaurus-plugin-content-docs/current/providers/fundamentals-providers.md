@@ -55,6 +55,7 @@ description: "/fundamental 查询的数据提供方以及专用数据提供方"
 | `Treasury` | home.treasury.gov，每日平价收益率曲线 | `/macro/treasury/curve`、`/macro/treasury/series`，以及 FRED 不提供时 DCF 的美国无风险利率 |
 | `OECD` | sdmx.oecd.org，所有国家的月度 3 个月银行间利率和 10 年期政府债券收益率（免费，无需密钥） | `/risk/{ticker}` 中美元和英镑以外货币的无风险利率，以及没有其他来源的货币在 DCF 中的 10 年期利率 |
 | `BankOfEngland` | 英格兰银行数据库，SONIA 月均值（免费，无需密钥） | `/risk/{ticker}` 中英镑的无风险利率（OECD 已于 2026 年停止其英国 3 个月利率） |
+| `FRED` | fred.stlouisfed.org，图表 CSV 下载：美国 GNP 年度价格水平指数（`A001RD3A086NBEA`，自 1929 年起；免费，无需密钥） | `/scores/{ticker}` 中 Ohlson O-score 的规模项 |
 | `CFTC` | cftc.gov，每周交易商持仓报告（Legacy、TFF、Disaggregated） | `/cot/markets`、`/cot/positions`、`/cot/signals`、`/cot/extremes` |
 | `ESEF` | filings.xbrl.org（欧洲上市公司的 ESEF 年度报告）和 GLEIF（ISIN 对应的 LEI） | `/esef/{ticker}/statements`、`/esef/{ticker}/check`、`/esef/{ticker}/filings` |
 

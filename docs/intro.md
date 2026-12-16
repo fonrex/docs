@@ -22,9 +22,10 @@ Fonrex is distributed under the **AGPL-3.0** license.
 | **Technical indicators** | 18 indicators computed server-side with pandas-ta, multi-indicator requests and a screener |
 | **Valuation** | DCF with three models (FCF, EPS, DDM), dynamic WACC discounted with the 10-year rate of the currency, model comparison and sensitivity matrix |
 | **Risk** | Volatility, maximum drawdown, value at risk, Calmar, Sharpe and Sortino of a listing, on the short-term rate of its currency |
+| **Ratios and scores** | Profitability, liquidity, efficiency, solvency and valuation ratios by fiscal year, Piotroski, Altman, Beneish and Ohlson scores with their components, from the SEC or ESEF filing first, each figure naming its sources |
 | **News** | 7 news providers, deduplicated by URL and title similarity |
 | **Data quality** | Range and consensus checks on every request, a daily canary run against known assets, alerts |
-| **Integrations** | OpenBB Workspace widgets, a Google Sheets template, a Zipline data bundle |
+| **Integrations** | OpenBB Workspace widgets, a Google Sheets template, FinanceToolkit in a notebook, a Zipline data bundle |
 
 ## Fonrex compared with a commercial data API
 
